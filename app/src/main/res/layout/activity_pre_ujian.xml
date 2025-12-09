@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#F5F5F5"
+    tools:context=".PreUjianActivity">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/button_kembali"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Kembali"
+                android:layout_marginBottom="16dp"
+                style="@style/Widget.AppCompat.Button.Borderless"/>
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="8dp"
+                app:cardElevation="4dp"
+                android:layout_marginBottom="16dp">
+                <TextView
+                    android:id="@+id/text_nama_ujian_pre"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Nama Ujian"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:padding="16dp"
+                    android:gravity="center"/>
+            </androidx.cardview.widget.CardView>
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="8dp"
+                app:cardElevation="4dp"
+                android:layout_marginBottom="16dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textStyle="bold" android:text="Guru Pengampu :" android:textSize="16sp"/>
+                    <TextView android:id="@+id/text_guru_pre" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="[Data Guru]"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textStyle="bold" android:layout_marginTop="8dp" android:text="Mata Pelajaran :" android:textSize="16sp"/>
+                    <TextView android:id="@+id/text_mapel_pre" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="[Data Mapel]"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textStyle="bold" android:layout_marginTop="8dp" android:text="Jenis :" android:textSize="16sp"/>
+                    <TextView android:id="@+id/text_jenis_pre" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="[Data Jenis]"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textStyle="bold" android:layout_marginTop="8dp" android:text="Jam :" android:textSize="16sp"/>
+                    <TextView android:id="@+id/text_jam_pre" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="[Data Jam]"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textStyle="bold" android:layout_marginTop="8dp" android:text="Durasi :" android:textSize="16sp"/>
+                    <TextView android:id="@+id/text_durasi_pre" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="[Data Durasi]"/>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="8dp"
+                app:cardElevation="4dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Aturan Ujian" android:textSize="20sp" android:textStyle="bold" android:layout_marginBottom="8dp"/>
+                    <TextView android:id="@+id/text_aturan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1. Pastikan koneksi internet stabil.\n2. Dilarang menutup aplikasi saat ujian berlangsung.\n3. Jawaban akan tersimpan secara otomatis.\n4. Klik 'Kumpulkan' jika sudah selesai."/>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/button_mulai_ujian"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Mulai"
+        android:textSize="18sp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="16dp"/>
+</LinearLayout>
