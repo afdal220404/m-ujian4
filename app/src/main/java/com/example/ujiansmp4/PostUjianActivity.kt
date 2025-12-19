@@ -5,18 +5,44 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 
 class PostUjianActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_post_ujian)
 
-        val nilaiAkhir = intent.getIntExtra("NILAI_AKHIR", 0)
+        // 1. Ambil nilai sebagai String (karena dikirim sebagai String dari UjianActivity)
+        val nilaiAkhirStr = intent.getStringExtra("NILAI_AKHIR") ?: "0.0"
+
+        // Konversi ke Int untuk grading (membuang desimal, misalnya 85.50 -> 85)
+        val nilaiAkhirInt = nilaiAkhirStr.toDoubleOrNull()?.toInt() ?: 0
 
         val textNilai = findViewById<TextView>(R.id.text_nilai_akhir)
         val buttonKembali = findViewById<Button>(R.id.button_kembali_home)
 
-        textNilai.text = nilaiAkhir.toString()
+        // Tampilkan nilai yang sudah dikonversi ke String
+        textNilai.text = nilaiAkhirStr // Tampilkan nilai desimal aslinya ("85.50") atau nilai Int-nya ("85")
+
+        // 3. Implementasi Logika Grading dan Pewarnaan
+        val colorToUse = when (nilaiAkhirInt) {
+            in 80..100 -> {
+                // Hijau
+                ContextCompat.getColor(this, android.R.color.holo_green_dark)
+            }
+            in 70..79 -> {
+                // Kuning/Oranye
+                ContextCompat.getColor(this, android.R.color.holo_orange_dark)
+            }
+            else -> { // 0-69
+                // Merah
+                ContextCompat.getColor(this, android.R.color.holo_red_dark)
+            }
+        }
+
+        // Terapkan warna
+        textNilai.setTextColor(colorToUse)
+
 
         buttonKembali.setOnClickListener {
             // Kembali ke HomeActivity dan hapus semua Activity di atasnya

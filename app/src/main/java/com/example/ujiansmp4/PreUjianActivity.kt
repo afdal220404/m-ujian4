@@ -40,10 +40,13 @@ class PreUjianActivity : AppCompatActivity() {
         buttonKembali.setOnClickListener { finish() }
 
         buttonMulai.setOnClickListener {
+            // Pindah ke UjianActivity, kirim ID Ujian, Durasi, dan Waktu Selesai
             val intent = Intent(this, UjianActivity::class.java).apply {
-                // KIRIM DATA KRITIS KE UJIAN ACTIVITY
+                putExtra("SISWA_ID", siswaId)
                 putExtra("UJIAN_ID", ujian.ujian_id)
-                putExtra("SISWA_ID", siswaId) // <-- SISWA ID WAJIB DIKIRIM
+                putExtra("DURASI_MENIT", ujian.durasi_menit)
+
+                // PASTIKAN ANDA MENGIRIM WAKTU SELESAI
                 putExtra("WAKTU_SELESAI_STR", ujian.waktu_selesai)
             }
             startActivity(intent)

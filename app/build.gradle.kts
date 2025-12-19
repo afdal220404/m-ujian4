@@ -83,4 +83,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:<compose_version>")
     implementation ("com.github.bumptech.glide:glide:4.12.0") // Contoh: Glide
     annotationProcessor ("com.github.bumptech.glide:compiler:4.12.0")
+
+    implementation("com.github.bumptech.glide:glide:4.16.0")
 }
