@@ -56,6 +56,8 @@ class UjianActivity : AppCompatActivity() {
 
     private lateinit var imageViewSoalGambar: ImageView
 
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ujian)
@@ -81,6 +83,19 @@ class UjianActivity : AppCompatActivity() {
         buttonSebelumnya = findViewById(R.id.button_sebelumnya)
         buttonSelanjutnya = findViewById(R.id.button_selanjutnya)
         buttonKumpulkan = findViewById(R.id.button_kumpulkan)
+        val btnToggleGrid = findViewById<ImageView>(R.id.btn_toggle_grid)
+        val tvNoSoal = findViewById<TextView>(R.id.text_no_soal)
+
+        btnToggleGrid.setOnClickListener {
+            if (gridNomorSoal.visibility == View.VISIBLE) {
+                gridNomorSoal.visibility = View.GONE
+                btnToggleGrid.rotation = 0f // Putar panah ke posisi semula
+            } else {
+                // Jika tersembunyi, tampilkan
+                gridNomorSoal.visibility = View.VISIBLE
+                btnToggleGrid.rotation = 180f // Putar panah ke atas
+            }
+        }
 
         // 3. Inisialisasi ViewModel
         viewModel = ViewModelProvider(this).get(SoalUjianViewModel::class.java)
@@ -172,33 +187,37 @@ class UjianActivity : AppCompatActivity() {
     private fun displaySoal(soal: Soal) {
         textPertanyaan.text = soal.pertanyaan
 
-        // Asumsi RadioButton untuk A, B, C, D, E dibuat dinamis di sini
+        // Update Label Nomor Soal (Pastikan ID text_no_soal ada di XML baru)
+        val tvNoSoal = findViewById<TextView>(R.id.text_no_soal)
+        val index = viewModel.currentSoalIndex.value
+
+        // Perbaikan sintaks kutip penutup yang hilang di kode Anda
+        tvNoSoal.text = "Soal No. ${index + 1}"
+
+        // Render Pilihan Jawaban
         renderPilihanJawaban(soal)
 
-        // Tampilkan gambar jika ada (Perlu library Glide/Picasso untuk loading URL)
-        // 1. Logic Menampilkan Gambar Soal
+        // Logic Menampilkan Gambar Soal
         if (!soal.gambar.isNullOrEmpty()) {
             imageViewSoalGambar.visibility = View.VISIBLE
-            // Gunakan Glide untuk memuat gambar dari URL
             Glide.with(this)
                 .load(soal.gambar)
-                .placeholder(R.drawable.ic_loading) // Placeholder saat memuat
-                .error(R.drawable.ic_error)        // Gambar jika gagal
+                .placeholder(R.drawable.ic_loading)
+                .error(R.drawable.ic_error)
                 .into(imageViewSoalGambar)
         } else {
-            // Sembunyikan jika tidak ada gambar
             imageViewSoalGambar.visibility = View.GONE
         }
     }
 
     private fun renderPilihanJawaban(soal: Soal) {
-        // 1. Bersihkan RadioGroup sebelum diisi
+        // 1. Bersihkan RadioGroup sebelum diisi agar tidak menumpuk
         radioGroupJawaban.removeAllViews()
 
         // 2. Ambil jawaban siswa yang tersimpan (jika ada)
         val jawabanTersimpan = viewModel.getJawabanForSoal(soal.soal_id)
 
-        // 3. Definisikan opsi dan teksnya
+        // 3. Definisikan opsi jawaban
         val opsiList = listOf(
             Pair("A", soal.opsi_a),
             Pair("B", soal.opsi_b),
@@ -208,35 +227,63 @@ class UjianActivity : AppCompatActivity() {
         )
 
         opsiList.forEach { (pilihan, teks) ->
-            val radioButton = RadioButton(this).apply {
-                // Memberi ID unik (Penting untuk RadioGroup)
-                id = View.generateViewId()
-                text = "$pilihan. $teks"
-                textSize = 16f
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    topMargin = resources.getDimensionPixelSize(R.dimen.radio_button_margin) // Asumsi R.dimen.radio_button_margin = 8dp
-                }
+            // Hanya tampilkan opsi jika teksnya tidak kosong/null
+            if (!teks.isNullOrEmpty()) {
+                val radioButton = RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = "$pilihan. $teks"
+                    textSize = 16f
 
-                // Set apakah tombol ini terpilih berdasarkan jawaban yang tersimpan
-                isChecked = pilihan == jawabanTersimpan
+                    // --- UBAHAN DISINI: Styling agar seperti Kartu ---
 
-                // Simpan jawaban segera setelah diklik
-                setOnCheckedChangeListener { _, isChecked ->
-                    if (isChecked) {
+                    // 1. Padding di dalam kartu (jarak teks ke pinggir kotak)
+                    setPadding(32, 32, 32, 32)
+
+                    // 2. Jarak antar kartu (Margin)
+                    layoutParams = RadioGroup.LayoutParams(
+                        RadioGroup.LayoutParams.MATCH_PARENT,
+                        RadioGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        setMargins(0, 0, 0, 24) // Jarak bawah 24px
+                    }
+
+                    // 3. Set Background Selector yang sudah Anda buat
+                    background = ContextCompat.getDrawable(context, R.drawable.bg_choice_selector)
+
+                    // 4. Hilangkan bulatan radio default (opsional, agar terlihat full card)
+                    // Jika ingin tetap ada bulatannya, hapus baris di bawah ini.
+                    buttonDrawable = null
+
+                    // --------------------------------------------------
+
+                    // Cek apakah ini jawaban yang dipilih sebelumnya
+                    isChecked = pilihan == jawabanTersimpan
+
+                    // Simpan jawaban saat diklik
+                    setOnClickListener {
                         viewModel.saveJawaban(soal.soal_id, pilihan)
                     }
                 }
+                radioGroupJawaban.addView(radioButton)
             }
-            radioGroupJawaban.addView(radioButton)
         }
     }
 
     private fun updateNavigationButtons(currentIndex: Int, totalSoal: Int) {
+        // Tombol "Sebelumnya" aktif jika bukan soal pertama
         buttonSebelumnya.isEnabled = currentIndex > 0
-        buttonSelanjutnya.isEnabled = currentIndex < totalSoal - 1
+
+        // LOGIKA TOMBOL SUBMIT / KUMPULKAN
+        if (currentIndex == totalSoal - 1) {
+            // Jika ini soal TERAKHIR:
+            buttonSelanjutnya.visibility = View.GONE    // Sembunyikan tombol "Selanjutnya"
+            buttonKumpulkan.visibility = View.VISIBLE   // Tampilkan tombol "Kumpulkan"
+        } else {
+            // Jika BUKAN soal terakhir:
+            buttonSelanjutnya.visibility = View.VISIBLE // Tampilkan tombol "Selanjutnya"
+            buttonSelanjutnya.isEnabled = true
+            buttonKumpulkan.visibility = View.GONE      // Sembunyikan tombol "Kumpulkan"
+        }
     }
 
     private fun renderNomorSoalGrid(totalSoal: Int) {
@@ -381,28 +428,29 @@ class UjianActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                // Panggil API Submit
                 val response = RetrofitClient.instance.submitUjian(submitBody)
 
                 if (response.isSuccessful && response.body()?.status == "success") {
                     val result = response.body()!!.data
 
-                    // 3. Pindah ke PostUjianActivity dengan NILAI yang DITENTUKAN BACKEND
+                    // --- BAGIAN YANG DIUBAH ---
                     val intent = Intent(this@UjianActivity, PostUjianActivity::class.java).apply {
-                        // Memastikan nilai dikonversi menjadi String
-                        putExtra("NILAI_AKHIR", result!!.nilai_akhir.toString()) // Tambahkan !! sebelum .nilai_akhir
+                        putExtra("NILAI_AKHIR", result!!.nilai_akhir.toString())
                         putExtra("JUMLAH_BENAR", result!!.jumlah_benar.toString())
+
+                        // TAMBAHAN: Kirim ID untuk kebutuhan Detail/Pembahasan
+                        putExtra("HASIL_UJIAN_ID", hasilUjianId)
+                        putExtra("SISWA_ID", siswaId)
                     }
                     startActivity(intent)
                     finish()
+                    // ---------------------------
+
                 } else {
-                    // Jika gagal, tampilkan Code HTTP dan pesan (jika ada)
-                    Toast.makeText(this@UjianActivity,
-                        "Gagal mengumpulkan: Code ${response.code()}, Pesan: ${response.body()?.message}", // <-- body?.message masih bisa null
-                        Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@UjianActivity, "Gagal: ${response.message()}", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@UjianActivity, "Error koneksi saat submit: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@UjianActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }

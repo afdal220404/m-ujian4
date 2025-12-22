@@ -1,145 +1,352 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F5F5">
+    android:background="#F5F6FA"
+    android:fillViewport="true">
 
-    <LinearLayout
-        android:id="@+id/header_detail"
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/white"
-        android:padding="20dp"
-        android:orientation="vertical"
-        android:gravity="center"
-        app:layout_constraintTop_toTopOf="parent">
+        android:paddingBottom="40dp">
 
-        <TextView
+        <View
+            android:id="@+id/header_bg"
+            android:layout_width="match_parent"
+            android:layout_height="280dp"
+            android:background="@color/colorPrimary"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/btn_back"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Nilai Akhir"
-            android:textSize="14sp"
-            android:textColor="#757575"/>
+            android:padding="20dp"
+            android:src="@drawable/ic_back"
+            app:tint="@color/white"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
         <TextView
-            android:id="@+id/text_nilai_total"
+            android:id="@+id/tv_header_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="0.0"
-            android:textSize="48sp"
+            android:text="Detail Hasil"
+            android:textColor="@color/white"
+            android:textSize="18sp"
             android:textStyle="bold"
-            android:textColor="@android:color/holo_blue_dark"/>
-    </LinearLayout>
+            app:layout_constraintBottom_toBottomOf="@id/btn_back"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/btn_back" />
 
-    <ImageButton
-        android:id="@+id/btn_back_detail"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_margin="16dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@drawable/ic_back"
-        android:contentDescription="Kembali"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="@color/black" />
-
-    <androidx.cardview.widget.CardView
-        android:id="@+id/card_info_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="-16dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="6dp"
-        app:cardBackgroundColor="@color/white"
-        app:layout_constraintTop_toBottomOf="@id/header_detail">
-
-        <LinearLayout
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_score_box"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:layout_marginHorizontal="32dp"
+            android:layout_marginTop="24dp"
+            app:cardBackgroundColor="@color/white"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="8dp"
+            app:layout_constraintTop_toBottomOf="@id/tv_header_title">
 
-            <TextView
-                android:layout_width="364dp"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:text="Detail Pelaksanaan"
-                android:textColor="@color/black"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TableLayout
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:stretchColumns="2">
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="32dp">
 
-                <TableRow android:layout_marginBottom="6dp">
-                    <TextView android:text="Nama Ujian" android:textStyle="bold" android:textColor="#555" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_nama_ujian" android:text="..." android:textColor="@color/black"/>
-                </TableRow>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="NILAI AKHIR"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp"
+                    android:letterSpacing="0.1"
+                    android:textStyle="bold"/>
 
-                <TableRow android:layout_marginBottom="6dp">
-                    <TextView android:text="Jenis" android:textStyle="bold" android:textColor="#555" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_jenis" android:text="..." android:textColor="@color/black"/>
-                </TableRow>
+                <TextView
+                    android:id="@+id/text_nilai_total"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="100"
+                    android:textColor="@color/colorPrimary"
+                    android:textSize="64sp"
+                    android:textStyle="bold"
+                    tools:text="85" />
 
-                <TableRow android:layout_marginBottom="6dp">
-                    <TextView android:text="Tanggal" android:textStyle="bold" android:textColor="#555" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_tanggal" android:text="..." android:textColor="@color/black"/>
-                </TableRow>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
 
-                <TableRow android:layout_marginBottom="6dp">
-                    <TextView android:text="Jadwal" android:textStyle="bold" android:textColor="#555" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_jadwal" android:text="..." android:textColor="@color/black"/>
-                </TableRow>
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_info_detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="20dp"
+            android:layout_marginTop="24dp"
+            app:cardBackgroundColor="@color/white"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="4dp"
+            app:layout_constraintTop_toBottomOf="@id/card_score_box">
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="20dp">
 
-                <View android:layout_height="1dp" android:background="#EEE" android:layout_marginVertical="8dp"/>
+                <TextView
+                    android:id="@+id/tv_det_nama_ujian"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:text="Ujian Matematika Dasar"
+                    android:textColor="#212121"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    app:layout_constraintEnd_toStartOf="@id/tv_det_jenis"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
-                <TableRow android:layout_marginBottom="6dp">
-                    <TextView android:text="Mulai Mengerjakan" android:textSize="12sp" android:textColor="#777" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_mhs_mulai" android:textSize="12sp" android:text="..." android:textColor="#333"/>
-                </TableRow>
+                <TextView
+                    android:id="@+id/tv_det_jenis"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="UAS"
+                    android:textColor="#616161"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:layout_marginStart="8dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
-                <TableRow android:layout_marginBottom="6dp">
-                    <TextView android:text="Selesai Mengerjakan" android:textSize="12sp" android:textColor="#777" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_mhs_selesai" android:textSize="12sp" android:text="..." android:textColor="#333"/>
-                </TableRow>
+                <View
+                    android:id="@+id/divider1"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="16dp"
+                    android:background="#EEEEEE"
+                    app:layout_constraintTop_toBottomOf="@id/tv_det_nama_ujian" />
 
-                <TableRow>
-                    <TextView android:text="Skor Perolehan" android:textStyle="bold" android:textColor="#555" />
-                    <TextView android:text=" : " android:paddingHorizontal="4dp"/>
-                    <TextView android:id="@+id/tv_det_skor_pecahan" android:text="..." android:textStyle="bold" android:textColor="@color/black"/>
-                </TableRow>
+                <LinearLayout
+                    android:id="@+id/row_jadwal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    app:layout_constraintTop_toBottomOf="@id/divider1">
 
-            </TableLayout>
-        </LinearLayout>
-    </androidx.cardview.widget.CardView>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_review_soal"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:padding="16dp"
-        android:clipToPadding="false"
-        app:layout_constraintTop_toBottomOf="@id/card_info_detail"
-        app:layout_constraintBottom_toBottomOf="parent"/>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Tanggal"
+                            android:textColor="#9E9E9E"
+                            android:textSize="11sp" />
 
-    <ProgressBar
-        android:id="@+id/progress_detail"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:layout_marginTop="4dp">
 
+                            <ImageView
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
+                                android:src="@drawable/ic_dashboard"
+                                app:tint="@color/colorPrimary"/>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+                            <TextView
+                                android:id="@+id/tv_det_tanggal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:text="20 Des 2025"
+                                android:textColor="#424242"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Waktu"
+                            android:textColor="#9E9E9E"
+                            android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:layout_marginTop="4dp">
+
+                            <ImageView
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
+                                android:src="@drawable/ic_hourglass"
+                                app:tint="@color/colorPrimary"/>
+
+                            <TextView
+                                android:id="@+id/tv_det_jadwal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:text="08:00 - 10:00"
+                                android:textColor="#424242"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:id="@+id/divider2"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="16dp"
+                    android:background="#EEEEEE"
+                    app:layout_constraintTop_toBottomOf="@id/row_jadwal" />
+
+                <TextView
+                    android:id="@+id/label_stats"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Statistik Pengerjaan"
+                    android:textColor="#212121"
+                    android:textStyle="bold"
+                    android:textSize="14sp"
+                    app:layout_constraintTop_toBottomOf="@id/divider2"
+                    app:layout_constraintStart_toStartOf="parent"/>
+
+                <LinearLayout
+                    android:id="@+id/container_waktu_pengerjaan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    app:layout_constraintTop_toBottomOf="@id/label_stats">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="8dp">
+                        <TextView
+                            android:layout_width="100dp"
+                            android:layout_height="wrap_content"
+                            android:text="Mulai"
+                            android:textSize="12sp"
+                            android:textColor="#757575"/>
+                        <TextView
+                            android:id="@+id/tv_det_mhs_mulai"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="08:05"
+                            android:textSize="12sp"
+                            android:textColor="#212121"/>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="8dp">
+                        <TextView
+                            android:layout_width="100dp"
+                            android:layout_height="wrap_content"
+                            android:text="Selesai"
+                            android:textSize="12sp"
+                            android:textColor="#757575"/>
+                        <TextView
+                            android:id="@+id/tv_det_mhs_selesai"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="09:45"
+                            android:textSize="12sp"
+                            android:textColor="#212121"/>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:background="@drawable/rounded_input_background"
+                    android:backgroundTint="#FFF3E0"
+                    android:padding="12dp"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="8dp"
+                    app:layout_constraintTop_toBottomOf="@id/container_waktu_pengerjaan">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Skor Perolehan (Benar/Total)"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/holo_green_dark"/>
+
+                    <TextView
+                        android:id="@+id/tv_det_skor_pecahan"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="40/50"
+                        android:textStyle="bold"
+                        android:textSize="16sp"
+                        android:textColor="@android:color/holo_green_dark"/>
+                </LinearLayout>
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.cardview.widget.CardView>
+
+        <TextView
+            android:id="@+id/label_review"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="32dp"
+            android:text="Pembahasan Soal"
+            android:textColor="#212121"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/card_info_detail" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_review_soal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:paddingHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:nestedScrollingEnabled="false"
+            app:layout_constraintTop_toBottomOf="@id/label_review" />
+
+        <ProgressBar
+            android:id="@+id/progress_detail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>

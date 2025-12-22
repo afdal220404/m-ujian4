@@ -2,6 +2,7 @@ package com.example.ujiansmp4
 
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -20,7 +21,7 @@ class DetailUjianActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_detail_ujian)
 
-        val btnBack = findViewById<android.widget.ImageButton>(R.id.btn_back_detail)
+        val btnBack = findViewById<ImageView>(R.id.btn_back)
         btnBack.setOnClickListener {
             finish() // Menutup activity ini dan kembali ke activity sebelumnya (Nilai)
         }
