@@ -1,88 +1,422 @@
 package com.example.ujiansmp4.adapter
 
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide // Pastikan Anda punya library Glide untuk gambar
+import com.bumptech.glide.Glide
 import com.example.ujiansmp4.R
 import com.example.ujiansmp4.model.ReviewSoal
+import org.json.JSONObject
 
 class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
-    RecyclerView.Adapter<ReviewSoalAdapter.ViewHolder>() {
+    RecyclerView.Adapter<ReviewSoalAdapter.ReviewViewHolder>() {
 
-    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val tvNomor: TextView = view.findViewById(R.id.tv_nomor_soal)
-        val tvPertanyaan: TextView = view.findViewById(R.id.tv_pertanyaan_review)
-        val imgSoal: ImageView = view.findViewById(R.id.img_soal_review)
+    // Menyimpan status Expand/Collapse agar tidak berantakan saat di-scroll
+    private val expandedSoalPositions = mutableSetOf<Int>()
+    private val collapsedJawabanPositions = mutableSetOf<Int>()
 
-        // Map untuk akses mudah ke TextView opsi
-        val opsiViews = mapOf(
-            "A" to view.findViewById<TextView>(R.id.tv_opsi_a),
-            "B" to view.findViewById<TextView>(R.id.tv_opsi_b),
-            "C" to view.findViewById<TextView>(R.id.tv_opsi_c),
-            "D" to view.findViewById<TextView>(R.id.tv_opsi_d),
-            "E" to view.findViewById<TextView>(R.id.tv_opsi_e)
-        )
+    class ReviewViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        val viewStatus: View = itemView.findViewById(R.id.view_status_indicator)
+        val tvNomor: TextView = itemView.findViewById(R.id.tv_nomor_soal)
+        val tvBadge: TextView = itemView.findViewById(R.id.tv_badge_status)
+
+        // Accordion Soal
+        val layoutHeaderSoal: LinearLayout = itemView.findViewById(R.id.layout_header_soal)
+        val layoutContentSoal: LinearLayout = itemView.findViewById(R.id.layout_content_soal)
+        val iconExpandSoal: ImageView = itemView.findViewById(R.id.icon_expand_soal)
+        val tvPertanyaan: TextView = itemView.findViewById(R.id.tv_pertanyaan)
+        val imgSoal: ImageView = itemView.findViewById(R.id.img_soal)
+
+        // Accordion Jawaban
+        val layoutHeaderJawaban: LinearLayout = itemView.findViewById(R.id.layout_header_jawaban)
+        val layoutContentJawaban: LinearLayout = itemView.findViewById(R.id.layout_content_jawaban)
+        val iconExpandJawaban: ImageView = itemView.findViewById(R.id.icon_expand_jawaban)
+
+        val llOptionsList: LinearLayout = itemView.findViewById(R.id.ll_options_list)
+        val llTextSummary: LinearLayout = itemView.findViewById(R.id.ll_text_summary_container)
+        val layoutJawabanSiswa: LinearLayout = itemView.findViewById(R.id.layout_jawaban_siswa)
+        val tvJawabanSiswa: TextView = itemView.findViewById(R.id.tv_jawaban_siswa)
+        val layoutKunci: LinearLayout = itemView.findViewById(R.id.layout_kunci_jawaban)
+        val tvKunci: TextView = itemView.findViewById(R.id.tv_kunci_jawaban)
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_soal_review, parent, false)
-        return ViewHolder(view)
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ReviewViewHolder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_review_soal, parent, false)
+        return ReviewViewHolder(view)
     }
 
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val soal = listSoal[position]
+    override fun onBindViewHolder(holder: ReviewViewHolder, position: Int) {
+        val data = listSoal[position]
+        val context = holder.itemView.context
 
-        holder.tvNomor.text = "Soal Nomor ${position + 1}"
-        holder.tvPertanyaan.text = soal.pertanyaan
+        // 1. Set Nomor, Pertanyaan & Gambar
+        holder.tvNomor.text = "Soal No. ${position + 1}"
+        holder.tvPertanyaan.text = data.pertanyaan
 
-        // Load Gambar (Jika ada)
-        if (!soal.gambar.isNullOrEmpty()) {
+        if (!data.gambar.isNullOrEmpty()) {
             holder.imgSoal.visibility = View.VISIBLE
-            // Ganti URL ini dengan base URL server Anda
-            val imageUrl = "http://10.0.2.2/proyek_ujian_php/storage/${soal.gambar}"
-            Glide.with(holder.itemView.context).load(imageUrl).into(holder.imgSoal)
+            val finalUrl = if (data.gambar.startsWith("http")) data.gambar else "https://ujian.smpn4tilkam.cloud/storage/" + data.gambar
+            Glide.with(context).load(finalUrl).override(500, 200).fitCenter().into(holder.imgSoal)
         } else {
             holder.imgSoal.visibility = View.GONE
         }
 
-        // Set Teks Opsi
-        holder.opsiViews["A"]?.text = "A. ${soal.opsi_a}"
-        holder.opsiViews["B"]?.text = "B. ${soal.opsi_b}"
-        holder.opsiViews["C"]?.text = "C. ${soal.opsi_c}"
-        holder.opsiViews["D"]?.text = "D. ${soal.opsi_d}"
-        holder.opsiViews["E"]?.text = "E. ${soal.opsi_e}"
+        // 2. Set Status Badge (BENAR/SALAH) - FIXED NPE
+        val isCorrect = data.is_correct == 1
+        val badgeDrawable = android.graphics.drawable.GradientDrawable()
+        badgeDrawable.cornerRadius = 16f // Membuat sudut membulat agar cantik
 
-        // --- LOGIKA PEWARNAAN ---
-        // Reset semua ke default dulu
-        holder.opsiViews.forEach { (_, view) ->
-            view.setBackgroundResource(R.drawable.bg_opsi_default)
+        if (isCorrect) {
+            holder.viewStatus.setBackgroundColor(Color.parseColor("#4CAF50"))
+            holder.tvBadge.text = "BENAR"
+            holder.tvBadge.setTextColor(Color.parseColor("#4CAF50"))
+            badgeDrawable.setColor(Color.parseColor("#E8F5E9")) // Latar hijau pudar
+        } else {
+            holder.viewStatus.setBackgroundColor(Color.parseColor("#F44336"))
+            holder.tvBadge.text = "SALAH"
+            holder.tvBadge.setTextColor(Color.parseColor("#F44336"))
+            badgeDrawable.setColor(Color.parseColor("#FFEBEE")) // Latar merah pudar
         }
 
-        val jawabanSiswa = soal.jawaban_dipilih
-        val kunci = soal.kunci_jawaban
+        // Terapkan background yang sudah dibuat ke text view
+        holder.tvBadge.background = badgeDrawable
 
-        // 1. Tandai KUNCI JAWABAN (Border Hijau atau Block Hijau)
-        // Jika siswa menjawab SALAH, kunci jawaban asli diberi border hijau agar siswa tahu yg benar
-        if (jawabanSiswa != kunci) {
-            holder.opsiViews[kunci]?.setBackgroundResource(R.drawable.bg_opsi_kunci)
-        }
+        // ==========================================
+        // 3. LOGIKA ACCORDION (ANTI-BUG SCROLL)
+        // ==========================================
 
-        // 2. Tandai JAWABAN SISWA
-        if (jawabanSiswa != null && holder.opsiViews.containsKey(jawabanSiswa)) {
-            if (jawabanSiswa == kunci) {
-                // Jika BENAR: Background Hijau
-                holder.opsiViews[jawabanSiswa]?.setBackgroundResource(R.drawable.bg_opsi_benar)
+        // Tab Soal
+        val isSoalExpanded = expandedSoalPositions.contains(position)
+        holder.layoutContentSoal.visibility = if (isSoalExpanded) View.VISIBLE else View.GONE
+        holder.iconExpandSoal.rotation = if (isSoalExpanded) 180f else 0f
+
+        holder.layoutHeaderSoal.setOnClickListener {
+            if (expandedSoalPositions.contains(position)) {
+                expandedSoalPositions.remove(position)
+                holder.layoutContentSoal.visibility = View.GONE
+                holder.iconExpandSoal.animate().rotation(0f).setDuration(200).start()
             } else {
-                // Jika SALAH: Background Merah
-                holder.opsiViews[jawabanSiswa]?.setBackgroundResource(R.drawable.bg_opsi_salah)
+                expandedSoalPositions.add(position)
+                holder.layoutContentSoal.visibility = View.VISIBLE
+                holder.iconExpandSoal.animate().rotation(180f).setDuration(200).start()
+            }
+        }
+
+        // Tab Jawaban
+        val isJawabanExpanded = !collapsedJawabanPositions.contains(position)
+        holder.layoutContentJawaban.visibility = if (isJawabanExpanded) View.VISIBLE else View.GONE
+        holder.iconExpandJawaban.rotation = if (isJawabanExpanded) 180f else 0f
+
+        holder.layoutHeaderJawaban.setOnClickListener {
+            if (!collapsedJawabanPositions.contains(position)) {
+                collapsedJawabanPositions.add(position)
+                holder.layoutContentJawaban.visibility = View.GONE
+                holder.iconExpandJawaban.animate().rotation(0f).setDuration(200).start()
+            } else {
+                collapsedJawabanPositions.remove(position)
+                holder.layoutContentJawaban.visibility = View.VISIBLE
+                holder.iconExpandJawaban.animate().rotation(180f).setDuration(200).start()
+            }
+        }
+
+        // ==========================================
+        // 4. RENDER ISI TAB JAWABAN
+        // ==========================================
+
+        if (data.tipe == "pilihan_ganda" || data.tipe == "jawaban_ganda") {
+            holder.llOptionsList.visibility = View.VISIBLE
+            holder.llTextSummary.visibility = View.GONE
+            renderOptionsList(holder.llOptionsList, data)
+        } else {
+            holder.llOptionsList.visibility = View.GONE
+            holder.llTextSummary.visibility = View.VISIBLE
+
+            if (isCorrect) {
+                holder.layoutJawabanSiswa.setBackgroundColor(Color.parseColor("#E8F5E9"))
+                holder.layoutKunci.visibility = View.GONE
+            } else {
+                holder.layoutJawabanSiswa.setBackgroundColor(Color.parseColor("#FFEBEE"))
+                holder.layoutKunci.visibility = View.VISIBLE
+            }
+
+            val studentViews = mutableListOf<View>()
+            val keyViews = mutableListOf<View>()
+
+            try {
+                // Aman dari Crash jika jawaban JSON kosong
+                val safeJawabanSiswa = if (data.jawaban_siswa.isNullOrEmpty()) "{}" else data.jawaban_siswa
+                val safeDataSoal = if (data.data_soal.isNullOrEmpty()) "{}" else data.data_soal
+
+                val userJson = JSONObject(safeJawabanSiswa)
+                val dbJson = JSONObject(safeDataSoal)
+
+                if (data.tipe == "benar_salah") {
+                    val arr = dbJson.optJSONArray("pernyataan")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val item = arr.getJSONObject(i)
+                            val text = item.optString("text", "")
+                            val gambar = item.optString("gambar", "")
+                            val kunci = item.optString("correct", "")
+                            val ans = userJson.optString(i.toString(), "-")
+
+                            studentViews.add(buildBenarSalahView(context, text, gambar, ans))
+                            if (!isCorrect) keyViews.add(buildBenarSalahView(context, text, gambar, kunci))
+                        }
+                    }
+                } else if (data.tipe == "menjodohkan") {
+                    val arr = dbJson.optJSONArray("matches")
+                    val rightMap = mutableMapOf<String, Pair<String, String>>()
+
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val item = arr.getJSONObject(i)
+                            rightMap["R$i"] = Pair(item.optString("right", ""), item.optString("gambar_right", ""))
+                        }
+
+                        for (i in 0 until arr.length()) {
+                            val item = arr.getJSONObject(i)
+                            val leftText = item.optString("left", "")
+                            val leftGambar = item.optString("gambar_left", "")
+
+                            val studentAnsId = userJson.optString("L$i", "")
+                            val studentRight = rightMap[studentAnsId] ?: Pair("Belum dijawab", "")
+                            studentViews.add(buildMenjodohkanView(context, leftText, leftGambar, studentRight.first, studentRight.second))
+
+                            if (!isCorrect) {
+                                val keyRight = rightMap["R$i"] ?: Pair("-", "")
+                                keyViews.add(buildMenjodohkanView(context, leftText, leftGambar, keyRight.first, keyRight.second))
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+
+            populateDynamicViews(holder.layoutJawabanSiswa, holder.tvJawabanSiswa, studentViews)
+            if (!isCorrect) {
+                populateDynamicViews(holder.layoutKunci, holder.tvKunci, keyViews)
             }
         }
     }
 
-    override fun getItemCount() = listSoal.size
+    override fun getItemCount(): Int = listSoal.size
+
+    private fun populateDynamicViews(container: LinearLayout, originalTextView: TextView, views: List<View>) {
+        originalTextView.visibility = View.GONE
+        while (container.childCount > 2) {
+            container.removeViewAt(2)
+        }
+        views.forEach { container.addView(it) }
+    }
+
+    // ==========================================
+    // BAGIAN BENAR SALAH (Sudah Rata Kiri)
+    // ==========================================
+    private fun buildBenarSalahView(context: Context, text: String, gambar: String, status: String): View {
+        val layout = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 24) }
+        }
+
+        if (gambar.isNotEmpty() && gambar != "null") {
+            val iv = ImageView(context).apply {
+                // PERBAIKAN: WRAP_CONTENT dan FIT_START (Rata Kiri)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 120.dpToPx(context)).apply { setMargins(0, 0, 0, 8) }
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_START
+            }
+            val finalUrl = if (gambar.startsWith("http")) gambar else "https://ujian.smpn4tilkam.cloud/storage/" + gambar
+
+            Glide.with(context)
+                .load(finalUrl)
+                .override(400, 120)
+                .into(iv)
+            layout.addView(iv)
+        }
+
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val tv = TextView(context).apply {
+            this.text = if (text.isNotEmpty() && text != "null") "• $text" else ""
+            textSize = 14f
+            setTextColor(Color.parseColor("#424242"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val badge = TextView(context).apply {
+            this.text = if (status == "TRUE") "BENAR" else if (status == "FALSE") "SALAH" else "-"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            val colorStr = if (status == "TRUE") "#4CAF50" else if (status == "FALSE") "#F44336" else "#9E9E9E"
+            setTextColor(Color.parseColor(colorStr))
+            setPadding(16, 0, 0, 0)
+        }
+
+        row.addView(tv)
+        row.addView(badge)
+        layout.addView(row)
+
+        return layout
+    }
+
+    // ==========================================
+    // BAGIAN MENJODOHKAN
+    // ==========================================
+    private fun buildMenjodohkanView(context: Context, leftText: String, leftGambar: String, rightText: String, rightGambar: String): View {
+        val layout = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 24) }
+        }
+
+        val leftLayout = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        if (leftGambar.isNotEmpty() && leftGambar != "null") {
+            val iv = ImageView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(60.dpToPx(context), 60.dpToPx(context))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                adjustViewBounds = true
+            }
+            val finalUrl = if (leftGambar.startsWith("http")) leftGambar else "https://ujian.smpn4tilkam.cloud/storage/" + leftGambar
+            Glide.with(context).load(finalUrl).override(60, 60).centerInside().into(iv)
+            leftLayout.addView(iv)
+        }
+        if (leftText.isNotEmpty() && leftText != "null" && leftText != "-") {
+            leftLayout.addView(TextView(context).apply {
+                text = leftText; textSize = 12f; gravity = android.view.Gravity.CENTER; setTextColor(Color.parseColor("#424242")); setPadding(0, 8, 0, 0)
+            })
+        }
+
+        val arrow = TextView(context).apply { text = " ➞ "; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#757575")) }
+
+        val rightLayout = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        if (rightGambar.isNotEmpty() && rightGambar != "null") {
+            val iv = ImageView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(60.dpToPx(context), 60.dpToPx(context))
+                scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true
+            }
+            val finalUrl = if (rightGambar.startsWith("http")) rightGambar else "https://ujian.smpn4tilkam.cloud/storage/" + rightGambar
+            Glide.with(context).load(finalUrl).override(60, 60).centerInside().into(iv)
+            rightLayout.addView(iv)
+        }
+        if (rightText.isNotEmpty() && rightText != "null" && rightText != "-") {
+            rightLayout.addView(TextView(context).apply {
+                text = rightText; textSize = 12f; gravity = android.view.Gravity.CENTER; setTextColor(Color.parseColor("#424242")); setPadding(0, 8, 0, 0)
+            })
+        }
+
+        layout.addView(leftLayout); layout.addView(arrow); layout.addView(rightLayout)
+        return layout
+    }
+
+    // ==========================================
+    // BAGIAN PILIHAN GANDA
+    // ==========================================
+    private fun renderOptionsList(container: LinearLayout, data: ReviewSoal) {
+        container.removeAllViews()
+        val context = container.context
+
+        val opsiData = listOf(
+            Triple("A", data.opsi_a, data.gambar_a),
+            Triple("B", data.opsi_b, data.gambar_b),
+            Triple("C", data.opsi_c, data.gambar_c),
+            Triple("D", data.opsi_d, data.gambar_d)
+        )
+
+        val siswaAnswers = data.jawaban_siswa?.split(",")?.map { it.trim().uppercase() } ?: emptyList()
+        val keyAnswers = data.kunci_jawaban?.split(",")?.map { it.trim().uppercase() } ?: emptyList()
+
+        opsiData.forEach { (key, text, imageUrl) ->
+            if (text.isNullOrEmpty() && imageUrl.isNullOrEmpty()) return@forEach
+
+            val isSelectedByStudent = siswaAnswers.contains(key)
+            val isKey = keyAnswers.contains(key)
+
+            val itemLayout = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
+                setPadding(24, 24, 24, 24); gravity = android.view.Gravity.CENTER_VERTICAL
+                background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
+            }
+
+            val contentLayout = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            if (!text.isNullOrEmpty() && text != "-") {
+                val tvText = TextView(context).apply {
+                    this.text = "$key. $text"; textSize = 14f; setTextColor(Color.parseColor("#424242"))
+                }
+                contentLayout.addView(tvText)
+            } else {
+                val tvKey = TextView(context).apply {
+                    this.text = "$key."; textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#424242"))
+                }
+                contentLayout.addView(tvKey)
+            }
+
+            if (!imageUrl.isNullOrEmpty()) {
+                val finalUrl = if (imageUrl.startsWith("http")) imageUrl else "https://ujian.smpn4tilkam.cloud/storage/" + imageUrl
+                val iv = ImageView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(60.dpToPx(context), 60.dpToPx(context)).apply { setMargins(0, 16, 0, 0) }
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    adjustViewBounds = true
+                }
+                Glide.with(context).load(finalUrl).override(60, 60).into(iv)
+                contentLayout.addView(iv)
+            }
+
+            val imgStatus = ImageView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(24.dpToPx(context), 24.dpToPx(context)).apply { setMargins(16, 0, 0, 0) }
+                visibility = View.GONE
+            }
+
+            if (isSelectedByStudent) {
+                if (isKey) {
+                    itemLayout.background.setTint(Color.parseColor("#E8F5E9"))
+                    setTextColorForLayout(contentLayout, Color.parseColor("#2E7D32"))
+                    imgStatus.setImageResource(android.R.drawable.checkbox_on_background); imgStatus.setColorFilter(Color.parseColor("#2E7D32"))
+                    imgStatus.visibility = View.VISIBLE
+                } else {
+                    itemLayout.background.setTint(Color.parseColor("#FFEBEE"))
+                    setTextColorForLayout(contentLayout, Color.parseColor("#C62828"))
+                    imgStatus.setImageResource(android.R.drawable.ic_delete); imgStatus.setColorFilter(Color.parseColor("#C62828"))
+                    imgStatus.visibility = View.VISIBLE
+                }
+            } else if (isKey) {
+                itemLayout.background.setTintList(null)
+                setTextColorForLayout(contentLayout, Color.parseColor("#2E7D32"))
+                val tvKunci = TextView(context).apply {
+                    this.text = "(JAWABAN BENAR)"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#2E7D32")); setPadding(0, 8, 0, 0)
+                }
+                contentLayout.addView(tvKunci)
+            }
+
+            itemLayout.addView(contentLayout); itemLayout.addView(imgStatus); container.addView(itemLayout)
+        }
+    }
+
+    private fun setTextColorForLayout(layout: LinearLayout, colorRes: Int) {
+        for (i in 0 until layout.childCount) {
+            val child = layout.getChildAt(i)
+            if (child is TextView) child.setTextColor(colorRes)
+        }
+    }
+
+    private fun Int.dpToPx(context: Context): Int = (this * context.resources.displayMetrics.density).toInt()
 }

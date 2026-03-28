@@ -29,6 +29,11 @@ class SoalUjianViewModel : ViewModel() {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    // Map untuk menyimpan urutan opsi yang sudah diacak
+    // Key: Soal ID, Value: List of Triple(Kunci Asli "A", Teks, Url Gambar)
+    // Ini penting agar saat bolak-balik soal, urutan jawaban tidak berubah-ubah lagi
+    private val _randomizedOptionsMap = mutableMapOf<Int, List<Triple<String, String?, String?>>>()
+
     fun loadSoal(ujianId: Int) {
         if (ujianId == 0) return
 
@@ -40,10 +45,16 @@ class SoalUjianViewModel : ViewModel() {
                 if (response.isSuccessful) {
                     val soalResponse = response.body()
                     if (soalResponse?.status == "success" && soalResponse.data != null) {
-                        _daftarSoal.value = soalResponse.data
 
-                        // Inisialisasi peta jawaban berdasarkan daftar soal
-                        val initialJawaban = soalResponse.data.associate { soal ->
+                        // 1. ACAK URUTAN SOAL DISINI (.shuffled())
+                        val soalAcak = soalResponse.data.shuffled()
+                        _daftarSoal.value = soalAcak
+
+                        // Reset map opsi acak untuk sesi baru
+                        _randomizedOptionsMap.clear()
+
+                        // Inisialisasi peta jawaban berdasarkan daftar soal yang sudah diacak
+                        val initialJawaban = soalAcak.associate { soal ->
                             soal.soal_id to JawabanSiswa(soal.soal_id)
                         }
                         _jawabanMap.value = initialJawaban
@@ -60,10 +71,58 @@ class SoalUjianViewModel : ViewModel() {
         }
     }
 
-    fun saveJawaban(soalId: Int, pilihan: String) {
+    // Fungsi mengambil opsi acak (Triple: key, teks, url gambar)
+    fun getShuffledOptions(soal: Soal): List<Triple<String, String?, String?>> {
+        // Jika sudah pernah diacak, kembalikan urutan yang sama
+        if (_randomizedOptionsMap.containsKey(soal.soal_id)) {
+            return _randomizedOptionsMap[soal.soal_id]!!
+        }
+
+        // Jika belum, buat list baru dan acak
+        val rawOptions = listOf(
+            Triple("A", soal.opsi_a, soal.gambar_a),
+            Triple("B", soal.opsi_b, soal.gambar_b),
+            Triple("C", soal.opsi_c, soal.gambar_c),
+            Triple("D", soal.opsi_d, soal.gambar_d)
+        ).filter { !it.second.isNullOrEmpty() || !it.third.isNullOrEmpty() } // Hapus opsi kosong
+
+        val shuffled = rawOptions.shuffled()
+
+        // Simpan agar konsisten
+        _randomizedOptionsMap[soal.soal_id] = shuffled
+        return shuffled
+    }
+
+    fun saveJawaban(soalId: Int, jawaban: Any) {
         val currentMap = _jawabanMap.value.toMutableMap()
-        currentMap[soalId]?.jawabanPilihan = pilihan
-        _jawabanMap.value = currentMap // Perbarui StateFlow
+
+        // Konversi jawaban ke String standar agar sesuai API
+        val stringJawaban = when (jawaban) {
+            is String -> jawaban // PG / Benar Salah ("A")
+            is List<*> -> jawaban.joinToString(",") // Checkbox ("A,C")
+            is Map<*, *> -> com.google.gson.Gson().toJson(jawaban) // Matching JSON
+            else -> ""
+        }
+
+        currentMap[soalId] = JawabanSiswa(soalId, stringJawaban)
+        _jawabanMap.value = currentMap
+    }
+
+    // Fungsi Helper untuk Parsing Jawaban Matching (JSON -> Map)
+    fun getJawabanMatching(soalId: Int): Map<String, String> {
+        val json = _jawabanMap.value[soalId]?.jawabanPilihan ?: return emptyMap()
+        return try {
+            val type = object : com.google.gson.reflect.TypeToken<Map<String, String>>() {}.type
+            com.google.gson.Gson().fromJson(json, type)
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    // Fungsi Helper untuk Checkbox (String "A,B" -> List ["A", "B"])
+    fun getJawabanCheckbox(soalId: Int): List<String> {
+        val raw = _jawabanMap.value[soalId]?.jawabanPilihan ?: return emptyList()
+        return if (raw.isNotEmpty()) raw.split(",") else emptyList()
     }
 
     fun showNextSoal() {
@@ -86,6 +145,5 @@ class SoalUjianViewModel : ViewModel() {
         if (index >= 0 && index < _daftarSoal.value.size) {
             _currentSoalIndex.value = index
         }
-        // Catatan: Anda mungkin juga ingin memuat jawaban siswa di sini jika perlu
     }
 }

@@ -1,9 +1,10 @@
 package com.example.ujiansmp4.api
 
 import com.example.ujiansmp4.model.ApiResponse
+import com.example.ujiansmp4.model.BankSoal
 import com.example.ujiansmp4.model.HasilUjianId
 import com.example.ujiansmp4.model.NilaiMapel
-import com.example.ujiansmp4.model.ProfilResponseData
+import com.example.ujiansmp4.model.ProfilResponse
 import com.example.ujiansmp4.model.ReviewResponseData
 import com.example.ujiansmp4.model.Siswa
 import com.example.ujiansmp4.model.Soal
@@ -22,22 +23,23 @@ interface ApiService {
 
     // Endpoint untuk Login Siswa
     @FormUrlEncoded
-    @POST("api_login_siswa.php") // Pastikan nama file PHP sesuai
+    @POST("api_login_siswa.php")
     suspend fun loginSiswa(
         @Field("username") username: String,
         @Field("password") password: String
     ): Response<ApiResponse<Siswa>>
 
-    // Endpoint untuk mendapatkan Daftar Ujian sesuai kelas
+
     @GET("api_daftar_ujian.php")
     suspend fun getDaftarUjian(
-        @Query("kelas_id") kelasId: Int
+        @Query("kelas_id") kelasId: Int,
+        @Query("siswa_id") siswaId: Int
     ): Response<ApiResponse<List<Ujian>>>
     @GET("api_soal_ujian.php")
     suspend fun getSoalUjian(
         @Query("ujian_id") ujianId: Int
     ): Response<ApiResponse<List<Soal>>>
-    // API Baru: Memulai Ujian (POST)
+
     @FormUrlEncoded
     @POST("api_start_ujian.php")
     suspend fun startUjian(
@@ -60,10 +62,9 @@ interface ApiService {
         @Query("hasil_ujian_id") hasilUjianId: Int
     ): Response<ApiResponse<ReviewResponseData>>
 
-    @GET("api_profil.php?action=get_profil")
-    suspend fun getProfilSiswa(
-        @Query("siswa_id") siswaId: Int
-    ): Response<ApiResponse<ProfilResponseData>>
+    // Pemanggilan API Profil Baru
+    @GET("api_profil.php")
+    suspend fun getProfil(@Query("siswa_id") siswaId: Int): Response<ProfilResponse>
 
     // Ganti Password (FormUrlEncoded)
     @FormUrlEncoded
@@ -72,5 +73,16 @@ interface ApiService {
         @Field("siswa_id") siswaId: Int,
         @Field("old_password") oldPass: String,
         @Field("new_password") newPass: String
-    ): Response<ApiResponse<Any>> // Any karena data kosong/null
+    ): retrofit2.Response<okhttp3.ResponseBody> // Menggunakan ResponseBody agar kebal error
+
+    @GET("api_bank_soal.php")
+    suspend fun getBankSoal(
+        @Query("kelas_id") kelasId: Int
+    ): Response<com.example.ujiansmp4.model.BankSoalResponse>
+
+    @GET("api_cek_waktu_ujian.php")
+    suspend fun getWaktuUjian(
+        @Query("ujian_id") ujianId: Int
+    ): Response<com.example.ujiansmp4.model.ApiResponse<com.example.ujiansmp4.model.WaktuUjianData>>
+
 }

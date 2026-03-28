@@ -64,7 +64,7 @@ fun HomeScreenContent(siswa: Siswa) { // Menggantikan UjianScreen
 
     LaunchedEffect(key1 = siswa.kelas_id) {
         // Memuat SEMUA ujian untuk kelas siswa
-        viewModel.loadUjian(siswa.kelas_id)
+        viewModel.loadUjian(siswa.kelas_id, siswa.id)
     }
 
     Scaffold(

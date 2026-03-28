@@ -39,7 +39,7 @@ class HomeFragment : Fragment() {
     private lateinit var tvName: TextView
     private lateinit var tvKelas: TextView
 
-    private var activeTimer: CountDownTimer? = null
+    private val activeTimers = mutableListOf<CountDownTimer>() // List untuk banyak timer
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,63 +74,89 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         siswa?.let { currentSiswa ->
-            tvName.text = "Halo, ${currentSiswa.nama_lengkap}"
+            tvName.text = currentSiswa.nama_lengkap
             tvKelas.text = "Kelas ${getNamaKelas(currentSiswa.kelas_id)}"
 
             // Inisialisasi ViewModel
             viewModel = ViewModelProvider(this).get(UjianViewModel::class.java)
 
             // Panggil Load Data
-            viewModel.loadUjian(currentSiswa.kelas_id)
+            viewModel.loadUjian(currentSiswa.kelas_id, currentSiswa.id)
 
             // Observe Data
             observeUjianData()
         }
 
         btnBankSoal.setOnClickListener {
-            Toast.makeText(context, "Fitur Bank Soal Segera Hadir", Toast.LENGTH_SHORT).show()
+            siswa?.let { s ->
+                val intent = Intent(requireContext(), BankSoalActivity::class.java)
+                intent.putExtra("KELAS_ID", s.kelas_id)
+                startActivity(intent)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        siswa?.let { currentSiswa ->
+            // Pastikan viewModel sudah diinisialisasi agar tidak error
+            if (::viewModel.isInitialized) {
+                viewModel.loadUjian(currentSiswa.kelas_id, currentSiswa.id)
+            }
         }
     }
 
     private fun observeUjianData() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.daftarUjian.collectLatest { ujianList ->
-                // Bersihkan tampilan lama agar tidak duplikat
                 containerActive.removeAllViews()
                 containerUpcoming.removeAllViews()
                 containerHistory.removeAllViews()
 
-                // Filter Data
-                val activeUjian = ujianList.filter { getUjianStatus(it.waktu_mulai, it.waktu_selesai).first == "Sedang Aktif" }
-                val upcomingUjian = ujianList.filter { getUjianStatus(it.waktu_mulai, it.waktu_selesai).first == "Akan Datang" }
-                val historyUjian = ujianList.filter { getUjianStatus(it.waktu_mulai, it.waktu_selesai).first == "Telah Berlalu" }
-                    .sortedByDescending { it.waktu_selesai }
-                    .take(5)
+                // Stop semua timer yang sedang jalan agar tidak numpuk/error
+                activeTimers.forEach { it.cancel() }
+                activeTimers.clear()
 
-                // 1. Render Active
-                if (activeUjian.isNotEmpty()) {
-                    renderActiveExamCard(activeUjian.first())
-                } else {
-                    // Opsional: Tampilkan card kosong juga untuk active jika mau,
-                    // tapi biasanya active dibiarkan kosong agar bersih.
+                // LOGIKA BARU:
+                // 1. History: Jika waktu sudah lewat ATAU siswa sudah mengerjakan
+                val historyUjian = ujianList.filter {
+                    val statusWaktu = getUjianStatus(it.waktu_mulai, it.waktu_selesai).first
+                    statusWaktu == "Telah Berlalu" || it.status_pengerjaan > 0
+                }.sortedByDescending { it.waktu_selesai }.take(5)
+
+                // 2. Active: Jika waktu sedang aktif DAN siswa BELUM mengerjakan
+                val activeUjian = ujianList.filter {
+                    val statusWaktu = getUjianStatus(it.waktu_mulai, it.waktu_selesai).first
+                    statusWaktu == "Sedang Aktif" && it.status_pengerjaan == 0
                 }
 
-                // 2. Render Upcoming (DIPERBARUI)
-                // Kita selalu tampilkan containerUpcoming agar layout tidak naik turun
+                // 3. Upcoming: Jika waktu belum mulai (status pengerjaan pasti 0)
+                val upcomingUjian = ujianList.filter {
+                    val statusWaktu = getUjianStatus(it.waktu_mulai, it.waktu_selesai).first
+                    statusWaktu == "Akan Datang"
+                }
+
+                // --- Render Logic (Sama seperti sebelumnya) ---
+
+                // Render Active
+                if (activeUjian.isNotEmpty()) {
+                    // Lakukan Loop untuk menampilkan SEMUA ujian aktif
+                    activeUjian.forEach { ujian ->
+                        renderActiveExamCard(ujian)
+                    }
+                }
+
+                // Render Upcoming
                 containerUpcoming.visibility = View.VISIBLE
-
-                // Sembunyikan emptyState bawaan layout (jika masih ada di XML)
                 emptyStateUpcoming.visibility = View.GONE
-
                 if (upcomingUjian.isNotEmpty()) {
                     renderUpcomingExams(upcomingUjian)
                 } else {
-                    // JIKA KOSONG: Render kartu "Item Empty State" yang baru kita buat
                     val emptyView = layoutInflater.inflate(R.layout.item_empty_state, containerUpcoming, false)
                     containerUpcoming.addView(emptyView)
                 }
 
-                // 3. Render History
+                // Render History
                 if (historyUjian.isNotEmpty()) {
                     renderHistoryExams(historyUjian)
                 } else {
@@ -242,17 +268,25 @@ class HomeFragment : Fragment() {
             val now = LocalDateTime.now()
             val duration = java.time.Duration.between(now, endTime).toMillis()
 
-            activeTimer?.cancel()
             if (duration > 0) {
-                activeTimer = object : CountDownTimer(duration, 1000) {
+                // Buat timer baru
+                val timer = object : CountDownTimer(duration, 1000) {
                     override fun onTick(millis: Long) {
                         val secs = millis / 1000
-                        textView.text = String.format("%02d:%02d:%02d", secs / 3600, (secs % 3600) / 60, secs % 60)
+                        // Cek apakah fragment masih terpasang (untuk hindari crash saat pindah layar)
+                        if (isAdded) {
+                            textView.text = String.format("%02d:%02d:%02d", secs / 3600, (secs % 3600) / 60, secs % 60)
+                        }
                     }
                     override fun onFinish() {
                         textView.text = "Waktu Habis"
                     }
-                }.start()
+                }
+
+                // Jalankan dan simpan ke list
+                timer.start()
+                activeTimers.add(timer)
+
             } else {
                 textView.text = "Waktu Habis"
             }
@@ -292,6 +326,8 @@ class HomeFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        activeTimer?.cancel()
+        // Matikan semua timer
+        activeTimers.forEach { it.cancel() }
+        activeTimers.clear()
     }
 }

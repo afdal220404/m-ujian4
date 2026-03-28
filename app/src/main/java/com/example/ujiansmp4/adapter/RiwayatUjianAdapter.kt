@@ -1,25 +1,31 @@
 package com.example.ujiansmp4.adapter
 
-import android.content.Intent // Import Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
-import com.example.ujiansmp4.DetailUjianActivity
 import com.example.ujiansmp4.R
 import com.example.ujiansmp4.model.RiwayatUjian
+import com.example.ujiansmp4.utils.ViewUtils
 
-class RiwayatUjianAdapter(private val listUjian: List<RiwayatUjian>) :
-    RecyclerView.Adapter<RiwayatUjianAdapter.ViewHolder>() {
+class RiwayatUjianAdapter(
+    private val listUjian: List<RiwayatUjian>,
+    private val onItemClick: (Int) -> Unit
+) : RecyclerView.Adapter<RiwayatUjianAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val tvNama: TextView = view.findViewById(R.id.text_nama_ujian_riwayat)
         val tvTanggal: TextView = view.findViewById(R.id.text_tanggal_riwayat)
+
+        // ID TextView bulat di xml item_riwayat_ujian (biasanya text_mapel_riwayat)
+        val tvJenis: TextView = view.findViewById(R.id.text_mapel_riwayat)
+
         val tvNilai: TextView = view.findViewById(R.id.text_nilai_angka)
-        // Pastikan Anda membungkus item_riwayat_ujian.xml dengan LinearLayout/ConstraintLayout
-        // yang clickable atau gunakan itemView langsung
+
+        // Indikator garis warna di samping kiri
+        val indicator: View = view.findViewById(R.id.view_indicator_nilai)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -34,35 +40,56 @@ class RiwayatUjianAdapter(private val listUjian: List<RiwayatUjian>) :
         holder.tvNama.text = ujian.nama_ujian
         holder.tvTanggal.text = ujian.tanggal
 
-        // Format Nilai
-        val nilaiString = if (ujian.nilai % 1.0 == 0.0) {
-            ujian.nilai.toInt().toString()
+        // --- 1. LOGIKA BADGE JENIS UJIAN (UTS/UAS/KUIS) ---
+        val nama = ujian.nama_ujian.uppercase()
+        var jenisLabel = "KUIS"
+
+        when {
+            nama.contains("UAS") || nama.contains("PAS") || nama.contains("AKHIR") || nama.contains("PAT") -> {
+                jenisLabel = "UAS"
+            }
+            nama.contains("UTS") || nama.contains("PTS") || nama.contains("TENGAH") || nama.contains("MID") -> {
+                jenisLabel = "UTS"
+            }
+            else -> {
+                jenisLabel = "KUIS"
+            }
+        }
+
+        // Pastikan Helper ViewUtils sudah ada, jika error bagian ini bisa dihapus/disesuaikan
+        try {
+            ViewUtils.setJenisUjianStyle(holder.tvJenis, jenisLabel)
+        } catch (e: Exception) {
+            // Fallback jika ViewUtils error
+            holder.tvJenis.text = jenisLabel
+        }
+
+        // --- 2. FORMAT & WARNA NILAI ---
+        val nilaiDouble = try { ujian.nilai.toString().toDouble() } catch(e:Exception){ 0.0 }
+
+        // Hilangkan .0 jika bulat
+        holder.tvNilai.text = if (nilaiDouble % 1.0 == 0.0) {
+            nilaiDouble.toInt().toString()
         } else {
-            ujian.nilai.toString()
+            nilaiDouble.toString()
         }
-        holder.tvNilai.text = nilaiString
 
-        // Warna Nilai
-        val colorRes = when (ujian.nilai) {
-            in 80.0..100.0 -> android.R.color.holo_green_dark
-            in 70.0..79.9 -> android.R.color.holo_orange_dark
-            else -> android.R.color.holo_red_dark
+        // Tentukan Warna (Hijau/Kuning/Merah)
+        val color = when {
+            nilaiDouble >= 85 -> 0xFF2E7D32.toInt() // Hijau Tua
+            nilaiDouble >= 75 -> 0xFF43A047.toInt() // Hijau
+            nilaiDouble >= 60 -> 0xFFFBC02D.toInt() // Kuning
+            else -> 0xFFD32F2F.toInt() // Merah
         }
-        holder.tvNilai.setTextColor(ContextCompat.getColor(holder.itemView.context, colorRes))
+        holder.tvNilai.setTextColor(color)
 
-        // --- TAMBAHAN: FUNGSI KLIK ---
+        // Set warna indikator samping
+        try { holder.indicator.setBackgroundColor(color) } catch (e: Exception) {}
+
+        // --- 3. FUNGSI KLIK (PENTING) ---
         holder.itemView.setOnClickListener {
-            // Context diambil dari itemView
-            val context = holder.itemView.context
-
-            // Buat Intent ke DetailUjianActivity
-            val intent = Intent(context, DetailUjianActivity::class.java)
-
-            // Kirim ID Hasil Ujian
-            intent.putExtra("HASIL_UJIAN_ID", ujian.hasil_ujian_id)
-
-            // Mulai Activity
-            context.startActivity(intent)
+            // Kirim ID ke Activity Detail
+            onItemClick(ujian.hasil_ujian_id)
         }
     }
 

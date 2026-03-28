@@ -8,5 +8,6 @@ data class Ujian(
     val nama_mapel: String,
     val kelas: String,
     val waktu_mulai: String,
-    val waktu_selesai: String
+    val waktu_selesai: String,
+    val status_pengerjaan: Int = 0
 )

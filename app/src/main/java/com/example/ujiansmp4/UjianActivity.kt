@@ -1,20 +1,23 @@
 package com.example.ujiansmp4
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
-
 import androidx.gridlayout.widget.GridLayout
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -23,20 +26,40 @@ import com.example.ujiansmp4.api.RetrofitClient
 import com.example.ujiansmp4.model.JawabanSiswa
 import com.example.ujiansmp4.model.Soal
 import com.example.ujiansmp4.model.SubmitUjianBody
-import com.example.ujiansmp4.viewmodel.SoalUjianViewModel // Perlu dibuat
+import com.example.ujiansmp4.viewmodel.SoalUjianViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-
+import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.time.Duration
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import org.json.JSONObject
 
 class UjianActivity : AppCompatActivity() {
 
-    private var hasilUjianId: Int = 0
+    private lateinit var tvTipeSoalLabel: TextView
+    private lateinit var tvInstruksiSoal: TextView
 
-    private var waktuMulaiStr: String? = null // Waktu mulai sesungguhnya
-    private var waktuSelesaiStr: String? = null // Waktu selesai ujian
+    private var selectedLeftView: LinearLayout? = null
+
+    private var selectedLeftKey: String? = null
+    private val matchColors = listOf(
+        Color.parseColor("#F44336"), // Merah
+        Color.parseColor("#2196F3"), // Biru
+        Color.parseColor("#4CAF50"), // Hijau
+        Color.parseColor("#FF9800"), // Oranye
+        Color.parseColor("#9C27B0")  // Ungu
+    )
+    private lateinit var overlayDialog: android.widget.FrameLayout
+    private lateinit var overlayContent: View
+
+    private lateinit var containerJawaban: android.widget.FrameLayout
+    private var hasilUjianId: Int = 0
+    private var waktuMulaiStr: String? = null
+    private var waktuSelesaiStr: String? = null
     private lateinit var viewModel: SoalUjianViewModel
     private var ujianId: Int = 0
     private var durasiMenit: Int = 0
@@ -47,53 +70,62 @@ class UjianActivity : AppCompatActivity() {
     private lateinit var gridNomorSoal: GridLayout
     private lateinit var textSisaWaktu: TextView
     private lateinit var textPertanyaan: TextView
-
-    private lateinit var imageSoal: ImageView
-    private lateinit var radioGroupJawaban: RadioGroup
+    private lateinit var imageViewSoalGambar: ImageView
     private lateinit var buttonSebelumnya: Button
     private lateinit var buttonSelanjutnya: Button
     private lateinit var buttonKumpulkan: Button
 
-    private lateinit var imageViewSoalGambar: ImageView
-
-
+    // Flag status ujian
+    private var isUjianSelesai = false
+    private var isPollingActive = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ujian)
 
+        // Blokir Tombol Back
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                Toast.makeText(this@UjianActivity, "Anda sedang dalam mode ujian. Tidak bisa kembali.", Toast.LENGTH_SHORT).show()
+            }
+        })
+
         // 1. Ambil Intent Data
         ujianId = intent.getIntExtra("UJIAN_ID", 0)
         siswaId = intent.getIntExtra("SISWA_ID", 0)
         durasiMenit = intent.getIntExtra("DURASI_MENIT", 0)
-        waktuMulaiStr = intent.getStringExtra("WAKTU_MULAI_STR") // Ambil waktu mulai
-        waktuSelesaiStr = intent.getStringExtra("WAKTU_SELESAI_STR") // Ambil waktu selesai
+        waktuMulaiStr = intent.getStringExtra("WAKTU_MULAI_STR")
+        waktuSelesaiStr = intent.getStringExtra("WAKTU_SELESAI_STR")
+
         if (ujianId == 0 || siswaId == 0) {
             Toast.makeText(this, "Error: Data Ujian atau Siswa tidak lengkap.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
 
+        overlayDialog = findViewById(R.id.layout_overlay_dialog)
+        overlayContent = findViewById(R.id.content_dialog)
+
         // 2. Binding Views
+        tvTipeSoalLabel = findViewById(R.id.tv_tipe_soal_label)
+        tvInstruksiSoal = findViewById(R.id.tv_instruksi_soal)
         gridNomorSoal = findViewById(R.id.grid_nomor_soal)
         textSisaWaktu = findViewById(R.id.text_sisa_waktu_ujian)
         textPertanyaan = findViewById(R.id.text_pertanyaan)
         imageViewSoalGambar = findViewById(R.id.image_soal)
-        radioGroupJawaban = findViewById(R.id.radio_group_jawaban)
         buttonSebelumnya = findViewById(R.id.button_sebelumnya)
         buttonSelanjutnya = findViewById(R.id.button_selanjutnya)
         buttonKumpulkan = findViewById(R.id.button_kumpulkan)
+        containerJawaban = findViewById(R.id.container_jawaban_dinamis)
         val btnToggleGrid = findViewById<ImageView>(R.id.btn_toggle_grid)
-        val tvNoSoal = findViewById<TextView>(R.id.text_no_soal)
 
         btnToggleGrid.setOnClickListener {
             if (gridNomorSoal.visibility == View.VISIBLE) {
                 gridNomorSoal.visibility = View.GONE
-                btnToggleGrid.rotation = 0f // Putar panah ke posisi semula
+                btnToggleGrid.rotation = 0f
             } else {
-                // Jika tersembunyi, tampilkan
                 gridNomorSoal.visibility = View.VISIBLE
-                btnToggleGrid.rotation = 180f // Putar panah ke atas
+                btnToggleGrid.rotation = 180f
             }
         }
 
@@ -101,48 +133,148 @@ class UjianActivity : AppCompatActivity() {
         viewModel = ViewModelProvider(this).get(SoalUjianViewModel::class.java)
 
         startUjianSession()
-
-        // 5. Observe Soal & Jawaban
         observeSoalData()
 
-        // 6. Setup Listeners
+        // Setup Listeners
         buttonSebelumnya.setOnClickListener { viewModel.showPreviousSoal() }
         buttonSelanjutnya.setOnClickListener { viewModel.showNextSoal() }
-        buttonKumpulkan.setOnClickListener { submitUjian() }
-        radioGroupJawaban.setOnCheckedChangeListener { group, checkedId ->
-            // Logika menyimpan jawaban
-            // viewModel.saveJawaban(checkedId)
+        buttonKumpulkan.setOnClickListener { validasiDanKumpulkan() }
+    }
+
+    private fun validasiDanKumpulkan() {
+        val daftarSoal = viewModel.daftarSoal.value
+        val jawabanMap = viewModel.jawabanMap.value
+
+        val belumDijawab = ArrayList<Int>()
+        daftarSoal.forEachIndexed { index, soal ->
+            val jawaban = jawabanMap[soal.soal_id]?.jawabanPilihan
+            if (jawaban.isNullOrEmpty()) {
+                belumDijawab.add(index + 1)
+            }
+        }
+
+        if (belumDijawab.isNotEmpty()) {
+            val pesan = "Anda tidak dapat mengumpulkan ujian karena masih ada soal yang kosong.\n\n" +
+                    "Nomor: " + belumDijawab.joinToString(", ") +
+                    ".\n\nSilakan lengkapi terlebih dahulu."
+
+            showCustomDialog(
+                tipe = "warning",
+                judul = "Jawaban Belum Lengkap",
+                pesan = pesan,
+                teksTombolYa = "OK, Lengkapi",
+                aksiYa = { viewModel.setCurrentSoalIndex(belumDijawab.first() - 1) },
+                teksTombolBatal = "",
+                aksiBatal = {}
+            )
+        } else {
+            showCustomDialog(
+                tipe = "confirm",
+                judul = "Kumpulkan Ujian?",
+                pesan = "Apakah Anda yakin ingin mengakhiri ujian ini? Jawaban tidak dapat diubah setelah dikumpulkan.",
+                teksTombolYa = "Kumpulkan",
+                aksiYa = { submitUjian(manualSubmit = true) },
+                teksTombolBatal = "Batal",
+                aksiBatal = {}
+            )
+        }
+    }
+
+    private fun showCustomDialog(tipe: String, judul: String, pesan: String, teksTombolYa: String, aksiYa: () -> Unit, teksTombolBatal: String, aksiBatal: () -> Unit) {
+        val imgIcon = overlayContent.findViewById<ImageView>(R.id.img_dialog_icon)
+        val tvTitle = overlayContent.findViewById<TextView>(R.id.tv_dialog_title)
+        val tvMessage = overlayContent.findViewById<TextView>(R.id.tv_dialog_message)
+        val btnYa = overlayContent.findViewById<Button>(R.id.btn_dialog_ya)
+        val btnBatal = overlayContent.findViewById<Button>(R.id.btn_dialog_batal)
+
+        tvTitle.text = judul
+        tvMessage.text = pesan
+        btnYa.text = teksTombolYa
+
+        if (teksTombolBatal.isEmpty()) {
+            btnBatal.visibility = View.GONE
+        } else {
+            btnBatal.visibility = View.VISIBLE
+            btnBatal.text = teksTombolBatal
+        }
+
+        if (tipe == "warning") {
+            imgIcon.setImageResource(R.drawable.ic_error)
+            imgIcon.setColorFilter(android.graphics.Color.parseColor("#FF9800"))
+            btnYa.setBackgroundColor(android.graphics.Color.parseColor("#FF9800"))
+        } else {
+            imgIcon.setImageResource(R.drawable.ic_done)
+            imgIcon.setColorFilter(ContextCompat.getColor(this, R.color.colorPrimary))
+            btnYa.setBackgroundColor(ContextCompat.getColor(this, R.color.colorPrimary))
+        }
+
+        overlayDialog.visibility = View.VISIBLE
+
+        btnYa.setOnClickListener {
+            overlayDialog.visibility = View.GONE
+            aksiYa()
+        }
+        btnBatal.setOnClickListener {
+            overlayDialog.visibility = View.GONE
+            aksiBatal()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemUI()
+        try { startLockTask() } catch (e: Exception) {}
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!isUjianSelesai) {
+            Toast.makeText(this, "Terdeteksi keluar aplikasi! Ujian otomatis dikumpulkan.", Toast.LENGTH_LONG).show()
+            submitUjian(manualSubmit = false)
+        }
+    }
+
+    private fun hideSystemUI() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    )
         }
     }
 
     private fun startUjianSession() {
         lifecycleScope.launch {
             try {
-                // Panggil API START UJIAN
                 val startResponse = RetrofitClient.instance.startUjian(ujianId, siswaId)
-
                 if (startResponse.isSuccessful && startResponse.body()?.status == "success") {
-                    // ID Sesi berhasil didapatkan
                     hasilUjianId = startResponse.body()?.data?.hasil_ujian_id ?: 0
-
                     if (hasilUjianId != 0) {
-                        // BERHASIL: Muat soal dan Mulai Timer
                         viewModel.loadSoal(ujianId)
                         if (!waktuSelesaiStr.isNullOrEmpty()) {
                             startTimer(waktuSelesaiStr!!)
+                            startDurationPolling()
                         }
                     } else {
-                        // Server merespons success, tapi ID-nya 0 (Gagal Server)
-                        Toast.makeText(this@UjianActivity, "FATAL: ID Sesi dari Server adalah 0. Ujian dibatalkan.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@UjianActivity, "FATAL: ID Sesi 0.", Toast.LENGTH_LONG).show()
                         finish()
                     }
                 } else {
-                    // API Start Ujian gagal karena HTTP error atau status: error
-                    Toast.makeText(this@UjianActivity, "API Start Ujian gagal: Code ${startResponse.code()}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@UjianActivity, "Gagal Mulai: ${startResponse.code()}", Toast.LENGTH_LONG).show()
                     finish()
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@UjianActivity, "Error koneksi saat memulai ujian: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@UjianActivity, "Error koneksi: ${e.message}", Toast.LENGTH_LONG).show()
                 finish()
             }
         }
@@ -150,33 +282,30 @@ class UjianActivity : AppCompatActivity() {
 
     private fun observeSoalData() {
         lifecycleScope.launch {
-            // Observe Soal (list of all questions)
             viewModel.daftarSoal.collectLatest { soalList ->
                 if (soalList.isNotEmpty()) {
-                    // Hanya perlu me-render tombol navigasi dan nomor soal sekali
                     renderNomorSoalGrid(soalList.size)
-                }
-            }
-        }
-
-        lifecycleScope.launch {
-            // Observe Index Soal Saat Ini
-            viewModel.currentSoalIndex.collectLatest { index ->
-                val soalList = viewModel.daftarSoal.value
-                if (index >= 0 && index < soalList.size) {
-                    displaySoal(soalList[index])
-                    updateNavigationButtons(index, soalList.size)
-
-                    // Panggil fungsi style update di sini
-                    if (gridNomorSoal.childCount > 0) {
-                        updateNomorSoalStyles(index)
+                    val currentIndex = viewModel.currentSoalIndex.value
+                    if (currentIndex >= 0 && currentIndex < soalList.size) {
+                        displaySoal(soalList[currentIndex])
+                        updateNavigationButtons(currentIndex, soalList.size)
+                        updateNomorSoalStyles(currentIndex)
                     }
                 }
             }
         }
         lifecycleScope.launch {
+            viewModel.currentSoalIndex.collectLatest { index ->
+                val soalList = viewModel.daftarSoal.value
+                if (soalList.isNotEmpty() && index >= 0 && index < soalList.size) {
+                    displaySoal(soalList[index])
+                    updateNavigationButtons(index, soalList.size)
+                    updateNomorSoalStyles(index)
+                }
+            }
+        }
+        lifecycleScope.launch {
             viewModel.jawabanMap.collectLatest {
-                // Update grid style setiap kali ada jawaban yang disimpan
                 if (gridNomorSoal.childCount > 0) {
                     updateNomorSoalStyles(viewModel.currentSoalIndex.value)
                 }
@@ -186,18 +315,12 @@ class UjianActivity : AppCompatActivity() {
 
     private fun displaySoal(soal: Soal) {
         textPertanyaan.text = soal.pertanyaan
-
-        // Update Label Nomor Soal (Pastikan ID text_no_soal ada di XML baru)
         val tvNoSoal = findViewById<TextView>(R.id.text_no_soal)
         val index = viewModel.currentSoalIndex.value
-
-        // Perbaikan sintaks kutip penutup yang hilang di kode Anda
         tvNoSoal.text = "Soal No. ${index + 1}"
-
-        // Render Pilihan Jawaban
         renderPilihanJawaban(soal)
+        updateInfoSoal(soal.tipe)
 
-        // Logic Menampilkan Gambar Soal
         if (!soal.gambar.isNullOrEmpty()) {
             imageViewSoalGambar.visibility = View.VISIBLE
             Glide.with(this)
@@ -211,146 +334,334 @@ class UjianActivity : AppCompatActivity() {
     }
 
     private fun renderPilihanJawaban(soal: Soal) {
-        // 1. Bersihkan RadioGroup sebelum diisi agar tidak menumpuk
-        radioGroupJawaban.removeAllViews()
+        containerJawaban.removeAllViews()
+        when (soal.tipe) {
+            "pilihan_ganda" -> renderTipePG(soal)
+            "benar_salah" -> renderTipeBenarSalah(soal)
+            "jawaban_ganda" -> renderTipeCheckbox(soal)
+            "menjodohkan" -> renderTipeMatching(soal)
+            else -> renderTipePG(soal)
+        }
+    }
 
-        // 2. Ambil jawaban siswa yang tersimpan (jika ada)
+    // ==========================================
+    // RENDER PILIHAN GANDA (1 Jawaban)
+    // ==========================================
+    private fun renderTipePG(soal: Soal) {
+        val view = layoutInflater.inflate(R.layout.layout_soal_pg, containerJawaban, false)
+        val container = view.findViewById<LinearLayout>(R.id.ll_pilihan_ganda)
+        container.removeAllViews()
+
         val jawabanTersimpan = viewModel.getJawabanForSoal(soal.soal_id)
+        val opsiData = viewModel.getShuffledOptions(soal)
 
-        // 3. Definisikan opsi jawaban
-        val opsiList = listOf(
-            Pair("A", soal.opsi_a),
-            Pair("B", soal.opsi_b),
-            Pair("C", soal.opsi_c),
-            Pair("D", soal.opsi_d),
-            Pair("E", soal.opsi_e)
-        )
+        val optionViews = mutableListOf<LinearLayout>()
 
-        opsiList.forEach { (pilihan, teks) ->
-            // Hanya tampilkan opsi jika teksnya tidak kosong/null
-            if (!teks.isNullOrEmpty()) {
-                val radioButton = RadioButton(this).apply {
-                    id = View.generateViewId()
-                    text = "$pilihan. $teks"
-                    textSize = 16f
-
-                    // --- UBAHAN DISINI: Styling agar seperti Kartu ---
-
-                    // 1. Padding di dalam kartu (jarak teks ke pinggir kotak)
-                    setPadding(32, 32, 32, 32)
-
-                    // 2. Jarak antar kartu (Margin)
-                    layoutParams = RadioGroup.LayoutParams(
-                        RadioGroup.LayoutParams.MATCH_PARENT,
-                        RadioGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        setMargins(0, 0, 0, 24) // Jarak bawah 24px
-                    }
-
-                    // 3. Set Background Selector yang sudah Anda buat
-                    background = ContextCompat.getDrawable(context, R.drawable.bg_choice_selector)
-
-                    // 4. Hilangkan bulatan radio default (opsional, agar terlihat full card)
-                    // Jika ingin tetap ada bulatannya, hapus baris di bawah ini.
-                    buttonDrawable = null
-
-                    // --------------------------------------------------
-
-                    // Cek apakah ini jawaban yang dipilih sebelumnya
-                    isChecked = pilihan == jawabanTersimpan
-
-                    // Simpan jawaban saat diklik
-                    setOnClickListener {
-                        viewModel.saveJawaban(soal.soal_id, pilihan)
-                    }
-                }
-                radioGroupJawaban.addView(radioButton)
+        opsiData.forEach { (key, text, imageUrl) ->
+            val itemView = createOptionView(key, text, imageUrl, key == jawabanTersimpan, false) { selector ->
+                // Reset radio lain
+                optionViews.forEach { (it.getChildAt(0) as RadioButton).isChecked = false }
+                selector.isChecked = true
+                viewModel.saveJawaban(soal.soal_id, key)
+                updateNomorSoalStyles(viewModel.currentSoalIndex.value)
             }
+            optionViews.add(itemView)
+            container.addView(itemView)
+        }
+        containerJawaban.addView(view)
+    }
+
+    // ==========================================
+    // RENDER BENAR / SALAH KOMPLEKS
+    // ==========================================
+    private fun renderTipeBenarSalah(soal: Soal) {
+        val view = layoutInflater.inflate(R.layout.layout_soal_checkbox, containerJawaban, false)
+        val linearLayout = view.findViewById<LinearLayout>(R.id.ll_checkbox_container)
+
+        try {
+            val jsonObject = JSONObject(soal.data_soal!!)
+            val pernyataanArray = jsonObject.optJSONArray("pernyataan")
+            val savedMap = viewModel.getJawabanMatching(soal.soal_id).toMutableMap()
+
+            if (pernyataanArray != null) {
+                for (i in 0 until pernyataanArray.length()) {
+                    val item = pernyataanArray.getJSONObject(i)
+                    val textPernyataan = item.optString("text", "")
+                    val imagePernyataan = item.optString("gambar", "")
+                    val indexStr = i.toString()
+
+                    val rowContainer = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 32) }
+                        background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
+                        setPadding(24, 24, 24, 24)
+                    }
+
+                    // Menampilkan Gambar Pernyataan
+                    if (imagePernyataan.isNotEmpty()) {
+                        val iv = ImageView(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
+                            scaleType = ImageView.ScaleType.FIT_START
+                            adjustViewBounds = true
+                        }
+                        Glide.with(this).load(imagePernyataan).into(iv)
+                        rowContainer.addView(iv)
+                    }
+
+                    // Menampilkan Teks Pernyataan
+                    if (textPernyataan.isNotEmpty()) {
+                        val tvText = TextView(this).apply {
+                            text = textPernyataan
+                            textSize = 16f
+                            setTextColor(Color.BLACK)
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
+                        }
+                        rowContainer.addView(tvText)
+                    }
+
+                    // Tombol Toggle
+                    val toggleGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 2f }
+                    val btnBenar = createToggleButton("BENAR")
+                    val btnSalah = createToggleButton("SALAH")
+
+                    fun updateUI(pilihan: String?) {
+                        if (pilihan == "TRUE") {
+                            styleActive(btnBenar, Color.parseColor("#4CAF50")); styleInactive(btnSalah)
+                        } else if (pilihan == "FALSE") {
+                            styleActive(btnSalah, Color.parseColor("#F44336")); styleInactive(btnBenar)
+                        } else {
+                            styleInactive(btnBenar); styleInactive(btnSalah)
+                        }
+                    }
+
+                    btnBenar.setOnClickListener { savedMap[indexStr] = "TRUE"; viewModel.saveJawaban(soal.soal_id, savedMap); updateUI("TRUE") }
+                    btnSalah.setOnClickListener { savedMap[indexStr] = "FALSE"; viewModel.saveJawaban(soal.soal_id, savedMap); updateUI("FALSE") }
+                    updateUI(savedMap[indexStr])
+
+                    toggleGroup.addView(btnBenar)
+                    toggleGroup.addView(btnSalah)
+                    rowContainer.addView(toggleGroup)
+                    linearLayout.addView(rowContainer)
+                }
+            }
+        } catch (e: Exception) { e.printStackTrace() }
+        containerJawaban.addView(view)
+    }
+
+    private fun createToggleButton(label: String): Button {
+        return Button(this).apply {
+            text = label
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                setMargins(8, 0, 8, 0)
+            }
+            background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
+            setTextColor(Color.DKGRAY)
+        }
+    }
+
+    private fun styleActive(btn: Button, color: Int) {
+        btn.setBackgroundColor(color)
+        btn.setTextColor(Color.WHITE)
+    }
+
+    private fun styleInactive(btn: Button) {
+        btn.setBackgroundColor(Color.parseColor("#E0E0E0"))
+        btn.setTextColor(Color.parseColor("#757575"))
+    }
+
+    // ==========================================
+    // RENDER JAWABAN GANDA (CHECKBOX)
+    // ==========================================
+    private fun renderTipeCheckbox(soal: Soal) {
+        val view = layoutInflater.inflate(R.layout.layout_soal_checkbox, containerJawaban, false)
+        val container = view.findViewById<LinearLayout>(R.id.ll_checkbox_container)
+
+        val currentSelection = viewModel.getJawabanCheckbox(soal.soal_id).toMutableList()
+        val opsiData = viewModel.getShuffledOptions(soal)
+
+        opsiData.forEach { (key, text, imageUrl) ->
+            val itemView = createOptionView(key, text, imageUrl, currentSelection.contains(key), true) { selector ->
+                val isChecked = !selector.isChecked
+                selector.isChecked = isChecked
+                if (isChecked && !currentSelection.contains(key)) currentSelection.add(key)
+                else if (!isChecked) currentSelection.remove(key)
+
+                viewModel.saveJawaban(soal.soal_id, currentSelection)
+                updateNomorSoalStyles(viewModel.currentSoalIndex.value)
+            }
+            container.addView(itemView)
+        }
+        containerJawaban.addView(view)
+    }
+
+    // ==========================================
+    // RENDER MENJODOHKAN (ID Based)
+    // ==========================================
+    // Deklarasi global di bagian atas class: private var selectedLeftView: LinearLayout? = null
+    private fun renderTipeMatching(soal: Soal) {
+        val view = layoutInflater.inflate(R.layout.layout_soal_matching, containerJawaban, false)
+        val leftContainer = view.findViewById<LinearLayout>(R.id.ll_matching_left)
+        val rightContainer = view.findViewById<LinearLayout>(R.id.ll_matching_right)
+        val lineView = view.findViewById<com.example.ujiansmp4.utils.MatchLineView>(R.id.match_line_view)
+
+        // Ubah Tipe Variabel Global jika sebelumnya TextView
+        selectedLeftView = null
+        selectedLeftKey = null
+        lineView.clear()
+
+        try {
+            val jsonObject = JSONObject(soal.data_soal ?: "{}")
+            val matchesArray = jsonObject.optJSONArray("matches") ?: return
+            val savedMap = viewModel.getJawabanMatching(soal.soal_id).toMutableMap()
+
+            // Map menjadi Triple(ID Unik, Text, Gambar)
+            val leftItems = mutableListOf<Triple<String, String, String>>()
+            val rightItems = mutableListOf<Triple<String, String, String>>()
+
+            for (i in 0 until matchesArray.length()) {
+                val item = matchesArray.getJSONObject(i)
+                leftItems.add(Triple("L$i", item.optString("left", ""), item.optString("gambar_left", "")))
+                rightItems.add(Triple("R$i", item.optString("right", ""), item.optString("gambar_right", "")))
+            }
+            rightItems.shuffle()
+
+            val leftViewsMap = mutableMapOf<String, LinearLayout>()
+            val rightViewsMap = mutableMapOf<String, LinearLayout>()
+
+            // Render KIRI
+            leftItems.forEach { (id, text, img) ->
+                val viewLeft = createMatchingItemView(text, img)
+                viewLeft.setOnClickListener {
+                    leftViewsMap.forEach { (k, v) ->
+                        if (!savedMap.containsKey(k)) {
+                            v.background.setTintList(null)
+                            v.background = ContextCompat.getDrawable(this@UjianActivity, R.drawable.bg_option_selector)                        }
+                    }
+                    viewLeft.background.setTint(Color.parseColor("#FFD54F"))
+                    selectedLeftView = viewLeft
+                    selectedLeftKey = id
+                }
+                leftContainer.addView(viewLeft)
+                leftViewsMap[id] = viewLeft
+            }
+
+            // Render KANAN
+            rightItems.forEach { (id, text, img) ->
+                val viewRight = createMatchingItemView(text, img)
+                viewRight.setOnClickListener {
+                    if (selectedLeftKey != null && selectedLeftView != null) {
+                        val currentKey = selectedLeftKey!!
+                        savedMap[currentKey] = id // Simpan menggunakan ID (L0 = R1)
+                        viewModel.saveJawaban(soal.soal_id, savedMap)
+
+                        val color = matchColors[savedMap.keys.indexOf(currentKey) % matchColors.size]
+
+                        selectedLeftView?.background?.setTint(color)
+                        selectedLeftView?.let { setTextColorForLayout(it, Color.WHITE) }
+                        viewRight.background?.setTint(color)
+                        setTextColorForLayout(viewRight, Color.WHITE)
+
+                        redrawLines(lineView, savedMap, leftViewsMap, rightViewsMap)
+                        selectedLeftView = null
+                        selectedLeftKey = null
+                    } else {
+                        Toast.makeText(this@UjianActivity, "Pilih opsi di sebelah KIRI terlebih dahulu!", Toast.LENGTH_SHORT).show()                    }
+                }
+                rightContainer.addView(viewRight)
+                rightViewsMap[id] = viewRight
+            }
+
+            view.post { redrawLines(lineView, savedMap, leftViewsMap, rightViewsMap) }
+
+        } catch (e: Exception) { e.printStackTrace() }
+        containerJawaban.addView(view)
+    }
+
+    private fun redrawLines(
+        lineView: com.example.ujiansmp4.utils.MatchLineView,
+        savedMap: Map<String, String>,
+        leftViews: Map<String, LinearLayout>,
+        rightViews: Map<String, LinearLayout>
+    ) {
+        lineView.clear()
+        var index = 0
+        for ((leftKey, rightVal) in savedMap) {
+            val viewLeft = leftViews[leftKey]
+            val viewRight = rightViews[rightVal]
+
+            if (viewLeft != null && viewRight != null) {
+                val color = matchColors[index % matchColors.size]
+                viewLeft.background.setTint(color)
+                setTextColorForLayout(viewLeft, Color.WHITE)
+                viewRight.background.setTint(color)
+                setTextColorForLayout(viewRight, Color.WHITE)
+
+                val startX = viewLeft.x + viewLeft.width
+                val startY = viewLeft.y + (viewLeft.height / 2)
+                val parentRight = viewRight.parent as View
+                val rightX = parentRight.x + viewRight.x
+                val rightY = parentRight.y + viewRight.y + (viewRight.height / 2)
+
+                lineView.addConnection(android.graphics.PointF(startX, startY), android.graphics.PointF(rightX, rightY), color)
+            }
+            index++
         }
     }
 
     private fun updateNavigationButtons(currentIndex: Int, totalSoal: Int) {
-        // Tombol "Sebelumnya" aktif jika bukan soal pertama
         buttonSebelumnya.isEnabled = currentIndex > 0
-
-        // LOGIKA TOMBOL SUBMIT / KUMPULKAN
         if (currentIndex == totalSoal - 1) {
-            // Jika ini soal TERAKHIR:
-            buttonSelanjutnya.visibility = View.GONE    // Sembunyikan tombol "Selanjutnya"
-            buttonKumpulkan.visibility = View.VISIBLE   // Tampilkan tombol "Kumpulkan"
+            buttonSelanjutnya.visibility = View.GONE
+            buttonKumpulkan.visibility = View.VISIBLE
         } else {
-            // Jika BUKAN soal terakhir:
-            buttonSelanjutnya.visibility = View.VISIBLE // Tampilkan tombol "Selanjutnya"
+            buttonSelanjutnya.visibility = View.VISIBLE
             buttonSelanjutnya.isEnabled = true
-            buttonKumpulkan.visibility = View.GONE      // Sembunyikan tombol "Kumpulkan"
+            buttonKumpulkan.visibility = View.GONE
         }
     }
 
     private fun renderNomorSoalGrid(totalSoal: Int) {
         gridNomorSoal.removeAllViews()
-
-        // Tetapkan jumlah kolom (misalnya 5 kolom, sesuai wireframe)
-        val COLUMN_COUNT = 10
-        gridNomorSoal.columnCount = COLUMN_COUNT
-
+        gridNomorSoal.columnCount = 5
         for (i in 0 until totalSoal) {
             val nomor = i + 1
-
-            // Atur GridLayout.LayoutParams
             val params = GridLayout.LayoutParams(
-                GridLayout.spec(GridLayout.UNDEFINED, GridLayout.FILL, 1f), // Row Spec
-                GridLayout.spec(i % COLUMN_COUNT, 1f)                      // Column Spec dengan weight 1f
+                GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                GridLayout.spec(GridLayout.UNDEFINED, 1f)
             ).apply {
-                width = 0 // Penting: Menggunakan width 0dp saat menggunakan weight
+                width = 0
                 height = GridLayout.LayoutParams.WRAP_CONTENT
-                setMargins(4, 4, 4, 4) // Margin kecil antar tombol
+                setMargins(8, 8, 8, 8)
             }
-
             val nomorButton = TextView(this).apply {
                 text = nomor.toString()
                 gravity = android.view.Gravity.CENTER
                 textSize = 14f
-                setPadding(8, 8, 8, 8)
-                // Menggunakan ContextCompat.getDrawable untuk kompatibilitas
+                setPadding(16, 16, 16, 16)
                 background = ContextCompat.getDrawable(context, R.drawable.nomor_soal_default)
-
-                setOnClickListener {
-                    viewModel.setCurrentSoalIndex(i)
-                }
+                setOnClickListener { viewModel.setCurrentSoalIndex(i) }
             }
-            // Tambahkan TextView dengan LayoutParams yang sudah diatur
             gridNomorSoal.addView(nomorButton, params)
         }
-
         updateNomorSoalStyles(viewModel.currentSoalIndex.value)
     }
 
-    /**
-     * Mengupdate warna tombol nomor soal yang sedang aktif.
-     */
     private fun updateNomorSoalStyles(currentIndex: Int) {
-
-        // Ambil Jawaban Siswa saat ini dari ViewModel
         val jawabanMap = viewModel.jawabanMap.value
         val soalList = viewModel.daftarSoal.value
 
         for (i in 0 until gridNomorSoal.childCount) {
             val textView = gridNomorSoal.getChildAt(i) as TextView
             val soalId = soalList.getOrNull(i)?.soal_id ?: 0
-
             val isCurrent = i == currentIndex
             val isAnswered = jawabanMap[soalId]?.jawabanPilihan != null
 
             val drawableResId = when {
-                isCurrent -> R.drawable.nomor_soal_active // Sedang Dilihat (Ungu/Biru)
-                isAnswered -> R.drawable.nomor_soal_answered // Sudah Dijawab (Hijau)
-                else -> R.drawable.nomor_soal_default // Belum Dijawab (Abu-abu/Putih)
+                isCurrent -> R.drawable.nomor_soal_active
+                isAnswered -> R.drawable.nomor_soal_answered
+                else -> R.drawable.nomor_soal_default
             }
-
-            // Atur background
             textView.background = ContextCompat.getDrawable(this, drawableResId)
-
-            // Atur warna teks (agar terbaca jelas)
             val textColor = if (isCurrent || isAnswered) android.R.color.white else android.R.color.black
             textView.setTextColor(ContextCompat.getColor(this, textColor))
         }
@@ -359,105 +670,226 @@ class UjianActivity : AppCompatActivity() {
     private fun startTimer(waktuSelesaiStr: String) {
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         val now = LocalDateTime.now()
-
-        // 1. Parse Waktu Selesai (Menggunakan blok try-catch yang sudah Anda buat)
         val waktuSelesai: LocalDateTime? = try {
             LocalDateTime.parse(waktuSelesaiStr.trim(), formatter)
-        } catch (e: Exception) {
-            // Log error parsing di sini jika perlu
-            null
-        }
+        } catch (e: Exception) { null }
 
         if (waktuSelesai == null) {
-            textSisaWaktu.text = "Error Waktu: Format Salah"
+            textSisaWaktu.text = "Error Waktu"
             return
         }
 
-        // 2. Hitung Durasi yang Tersisa
         val durationMillis = java.time.Duration.between(now, waktuSelesai).toMillis()
-
-        // Batalkan timer lama (jika ada) sebelum memulai yang baru
         countDownTimer?.cancel()
 
         if (durationMillis <= 0) {
             textSisaWaktu.text = "Waktu Habis"
-            // Panggil submitUjian() jika waktu sudah habis saat Activity dimuat
-            submitUjian()
+            submitUjian(manualSubmit = false)
             return
         }
 
-        // 3. Inisialisasi dan Mulai CountDownTimer
         countDownTimer = object : CountDownTimer(durationMillis, 1000) {
-
             override fun onTick(millisUntilFinished: Long) {
-                // Konversi milidetik ke format HH:MM:SS
                 val totalSeconds = millisUntilFinished / 1000
-                val hours = totalSeconds / 3600
-                val minutes = (totalSeconds % 3600) / 60
-                val seconds = totalSeconds % 60
-
-                val timeString = String.format("%02d:%02d:%02d", hours, minutes, seconds)
-                // Update TextView
-                textSisaWaktu.text = "⏳ Sisa Waktu: $timeString"
+                val h = totalSeconds / 3600
+                val m = (totalSeconds % 3600) / 60
+                val s = totalSeconds % 60
+                textSisaWaktu.text = String.format("⏳ Sisa Waktu: %02d:%02d:%02d", h, m, s)
             }
-
             override fun onFinish() {
                 textSisaWaktu.text = "Waktu Habis"
-                submitUjian() // Otomatis kumpulkan saat selesai
+                submitUjian(manualSubmit = false)
             }
         }.start()
     }
 
-    private fun submitUjian() {
+    private fun submitUjian(manualSubmit: Boolean) {
+        if (isUjianSelesai) return
+        isUjianSelesai = true
+        countDownTimer?.cancel()
+        try { stopLockTask() } catch (e: Exception) {}
 
-        // 1. Buat list jawaban untuk dikirim ke backend
         val jawabanSiswaList = viewModel.jawabanMap.value.map { entry ->
-            // entry.key adalah soal_id (Int), entry.value.jawabanPilihan adalah pilihan (String)
             JawabanSiswa(
                 soalId = entry.key,
-                jawabanPilihan = entry.value.jawabanPilihan
-                    ?: "" // Kirim string kosong jika tidak dijawab
+                jawabanPilihan = entry.value.jawabanPilihan ?: ""
             )
         }
 
-        // 2. Buat body request
-        val submitBody = SubmitUjianBody(
-            hasil_ujian_id = hasilUjianId,
-            jawaban_siswa = jawabanSiswaList
-        )
+        val submitBody = SubmitUjianBody(hasil_ujian_id = hasilUjianId, jawaban_siswa = jawabanSiswaList)
 
         lifecycleScope.launch {
             try {
+                if (manualSubmit) Toast.makeText(this@UjianActivity, "Mengumpulkan jawaban...", Toast.LENGTH_SHORT).show()
                 val response = RetrofitClient.instance.submitUjian(submitBody)
-
                 if (response.isSuccessful && response.body()?.status == "success") {
-                    val result = response.body()!!.data
-
-                    // --- BAGIAN YANG DIUBAH ---
+                    val result = response.body()?.data
+                    if (result == null) {
+                        isUjianSelesai = false
+                        Toast.makeText(this@UjianActivity, "Gagal: Data hasil tidak diterima.", Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
                     val intent = Intent(this@UjianActivity, PostUjianActivity::class.java).apply {
-                        putExtra("NILAI_AKHIR", result!!.nilai_akhir.toString())
-                        putExtra("JUMLAH_BENAR", result!!.jumlah_benar.toString())
-
-                        // TAMBAHAN: Kirim ID untuk kebutuhan Detail/Pembahasan
+                        putExtra("NILAI_AKHIR", result.nilai_akhir.toString())
+                        putExtra("TOTAL_SOAL", result.total_soal.toString())
+                        putExtra("JUMLAH_BENAR", result.jumlah_benar.toString())
                         putExtra("HASIL_UJIAN_ID", hasilUjianId)
                         putExtra("SISWA_ID", siswaId)
                     }
                     startActivity(intent)
                     finish()
-                    // ---------------------------
-
                 } else {
-                    Toast.makeText(this@UjianActivity, "Gagal: ${response.message()}", Toast.LENGTH_SHORT).show()
+                    if (!manualSubmit) finish()
+                    else {
+                        isUjianSelesai = false
+                        Toast.makeText(this@UjianActivity, "Gagal Mengumpulkan: ${response.message()}", Toast.LENGTH_SHORT).show()
+                    }
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@UjianActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                if (!manualSubmit) finish()
+                else {
+                    isUjianSelesai = false
+                    Toast.makeText(this@UjianActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
             }
+        }
+    }
+
+    private fun startDurationPolling() {
+        lifecycleScope.launch {
+            while (isPollingActive && !isUjianSelesai) {
+                delay(30_000) // Polling every 30 seconds
+                try {
+                    val response = RetrofitClient.instance.getWaktuUjian(ujianId)
+                    if (response.isSuccessful && response.body()?.status == "success") {
+                        val newEndTime = response.body()?.data?.waktu_selesai
+                        if (newEndTime != null && newEndTime != waktuSelesaiStr) {
+                            waktuSelesaiStr = newEndTime
+                            startTimer(waktuSelesaiStr!!)
+                            Toast.makeText(this@UjianActivity, "Durasi ujian diperbarui dari server.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Ignore silently
+                }
+            }
+        }
+    }
+
+    private fun updateInfoSoal(tipe: String) {
+        when (tipe) {
+            "pilihan_ganda" -> {
+                tvTipeSoalLabel.text = "Pilihan Ganda"
+                tvInstruksiSoal.text = "Pilih satu jawaban yang menurut Anda paling benar."
+            }
+            "benar_salah" -> {
+                tvTipeSoalLabel.text = "Benar / Salah"
+                tvInstruksiSoal.text = "Tentukan apakah pernyataan di bawah ini Benar atau Salah."
+            }
+            "jawaban_ganda" -> {
+                tvTipeSoalLabel.text = "Pilihan Ganda Kompleks"
+                tvInstruksiSoal.text = "Pilih LEBIH DARI SATU jawaban yang benar (Kotak Centang)."
+            }
+            "menjodohkan" -> {
+                tvTipeSoalLabel.text = "Mencocokkan"
+                tvInstruksiSoal.text = "Ketuk butir di KIRI, lalu ketuk pasangannya di KANAN untuk menghubungkan garis."
+            }
+            else -> {
+                tvTipeSoalLabel.text = "Soal Ujian"
+                tvInstruksiSoal.text = "Kerjakan soal ini dengan teliti."
+            }
+        }
+    }
+
+    private fun createOptionView(key: String, text: String?, imageUrl: String?, isSelected: Boolean, isCheckbox: Boolean, onClick: (android.widget.CompoundButton) -> Unit): LinearLayout {
+        val itemLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 24) }
+            setPadding(32, 32, 32, 32)
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
+        }
+
+        // Indikator (Radio / Checkbox)
+        val selectorView = if (isCheckbox) CheckBox(this) else RadioButton(this)
+        selectorView.apply {
+            isClickable = false // Supaya klik ditangani oleh parent layout
+            isChecked = isSelected
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 24, 0) }
+        }
+
+        // Wadah Konten (Teks + Gambar)
+        val contentLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        if (!text.isNullOrEmpty() && text != "-") {
+            val tvText = TextView(this).apply {
+                this.text = text
+                textSize = 16f
+                setTextColor(Color.BLACK)
+            }
+            contentLayout.addView(tvText)
+        }
+
+        if (!imageUrl.isNullOrEmpty()) {
+            val iv = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 16, 0, 0) }
+                scaleType = ImageView.ScaleType.FIT_START
+                adjustViewBounds = true
+            }
+            Glide.with(this@UjianActivity).load(imageUrl).placeholder(R.drawable.ic_loading).into(iv)
+            contentLayout.addView(iv)
+        }
+
+        itemLayout.addView(selectorView)
+        itemLayout.addView(contentLayout)
+
+        itemLayout.setOnClickListener { onClick(selectorView) }
+        return itemLayout
+    }
+
+    private fun createMatchingItemView(text: String, imageUrl: String?): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 32) }
+            gravity = android.view.Gravity.CENTER
+            setPadding(24, 24, 24, 24)
+            background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
+
+            if (!imageUrl.isNullOrEmpty()) {
+                val iv = ImageView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(250, 250).apply { setMargins(0, 0, 0, 16) }
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    adjustViewBounds = true
+                }
+                Glide.with(context).load(imageUrl).into(iv)
+                addView(iv)
+            }
+            if (text.isNotEmpty() && text != "-") {
+                val tv = TextView(context).apply {
+                    this.text = text
+                    textSize = 14f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(Color.BLACK)
+                }
+                addView(tv)
+            }
+        }
+    }
+
+    private fun setTextColorForLayout(layout: LinearLayout, colorRes: Int) {
+        for (i in 0 until layout.childCount) {
+            val child = layout.getChildAt(i)
+            if (child is TextView) child.setTextColor(colorRes)
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        isPollingActive = false
         countDownTimer?.cancel()
+        try { stopLockTask() } catch (e: Exception) {}
     }
 }
-

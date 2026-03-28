@@ -8,6 +8,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.lifecycle.lifecycleScope
@@ -17,14 +18,17 @@ import kotlinx.coroutines.launch
 
 class DetailUjianActivity : AppCompatActivity() {
     private var hasilUjianId: Int = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_detail_ujian)
 
+        // 1. SETUP TOMBOL BACK
         val btnBack = findViewById<ImageView>(R.id.btn_back)
         btnBack.setOnClickListener {
-            finish() // Menutup activity ini dan kembali ke activity sebelumnya (Nilai)
+            onBackPressedDispatcher.onBackPressed() // Cara modern untuk kembali
         }
+
         // Ambil ID dari Intent
         hasilUjianId = intent.getIntExtra("HASIL_UJIAN_ID", 0)
 
@@ -38,7 +42,6 @@ class DetailUjianActivity : AppCompatActivity() {
     }
 
     private fun loadDetailUjian() {
-        // --- 1. DEFINISI VARIABEL (Sesuai yang Anda minta) ---
         val progressBar = findViewById<ProgressBar>(R.id.progress_detail)
         val tvNilai = findViewById<TextView>(R.id.text_nilai_total)
         val tvNamaUjian = findViewById<TextView>(R.id.tv_det_nama_ujian)
@@ -48,18 +51,18 @@ class DetailUjianActivity : AppCompatActivity() {
         val tvMhsMulai = findViewById<TextView>(R.id.tv_det_mhs_mulai)
         val tvMhsSelesai = findViewById<TextView>(R.id.tv_det_mhs_selesai)
         val tvSkorPecahan = findViewById<TextView>(R.id.tv_det_skor_pecahan)
-
-        // Tambahan wajib untuk list soal (jangan lupa variabel ini)
         val rvReview = findViewById<RecyclerView>(R.id.rv_review_soal)
+
+        // --- SOLUSI MASALAH SOAL TIDAK TAMPIL SEMUA ---
         rvReview.layoutManager = LinearLayoutManager(this)
-        // Tampilkan loading sebelum proses mulai
+        rvReview.setHasFixedSize(true)
+        rvReview.isNestedScrollingEnabled = false // Matikan scroll internal RecyclerView
+        ViewCompat.setNestedScrollingEnabled(rvReview, false) // Keamanan ganda
 
         progressBar.visibility = View.VISIBLE
 
-        // --- 2. MULAI LIFECYCLESCOPE ---
         lifecycleScope.launch {
             try {
-                // Panggil API
                 val response = RetrofitClient.instance.getDetailHasil(hasilUjianId)
 
                 if (response.isSuccessful && response.body()?.status == "success") {
@@ -68,64 +71,43 @@ class DetailUjianActivity : AppCompatActivity() {
                     if (data != null) {
                         val info = data.info
 
-                        // --- 3. LOGIKA FORMAT JAM (AMBIL JAM:MENIT SAJA) ---
-                        // Data asli: "2025-12-17 08:00:00" -> Jadi: "08:00"
+                        // Logika Format Jam
+                        val jamJadwalMulai = try { info.jadwal_mulai.split(" ")[1].take(5) } catch(e:Exception){"-"}
+                        val jamJadwalSelesai = try { info.jadwal_selesai.split(" ")[1].take(5) } catch(e:Exception){"-"}
+                        val jamMhsMulai = try { info.mhs_mulai.split(" ")[1].take(5) } catch(e:Exception){"-"}
+                        val jamMhsSelesai = try { info.mhs_selesai?.split(" ")?.get(1)?.take(5) ?: "-" } catch(e:Exception){"-"}
 
-                        // Ambil jam jadwal
-                        val jamJadwalMulai = info.jadwal_mulai.substringAfter(' ').take(5)
-                        val jamJadwalSelesai = info.jadwal_selesai.substringAfter(' ').take(5)
-
-                        // Ambil jam siswa mengerjakan
-                        val jamMhsMulai = info.mhs_mulai.substringAfter(' ').take(5)
-
-                        // Cek null safe untuk waktu selesai siswa (jika error/belum selesai)
-                        val jamMhsSelesai = info.mhs_selesai?.substringAfter(' ')?.take(5) ?: "-"
-
-                        // --- 4. SET DATA KE TAMPILAN (BINDING) ---
-
-                        // A. Header Nilai & Warna
+                        // Binding Data Header
                         tvNilai.text = info.nilai.toString()
                         val colorRes = when {
-                            info.nilai >= 81 -> android.R.color.holo_green_dark
+                            info.nilai >= 80 -> android.R.color.holo_green_dark
                             info.nilai >= 70 -> android.R.color.holo_orange_dark
                             else -> android.R.color.holo_red_dark
                         }
-                        tvNilai.setTextColor(
-                            ContextCompat.getColor(
-                                this@DetailUjianActivity,
-                                colorRes
-                            )
-                        )
+                        tvNilai.setTextColor(ContextCompat.getColor(this@DetailUjianActivity, colorRes))
 
-                        // B. Card Detail Pelaksanaan
                         tvNamaUjian.text = info.nama_ujian
                         tvJenis.text = info.jenis_ujian
                         tvTanggal.text = info.tanggal_ujian
-
-                        // Tampilkan Jam yang sudah dipotong tadi
                         tvJadwal.text = "$jamJadwalMulai - $jamJadwalSelesai WIB"
                         tvMhsMulai.text = "$jamMhsMulai WIB"
                         tvMhsSelesai.text = "$jamMhsSelesai WIB"
-
-                        // Skor Benar/Total
                         tvSkorPecahan.text = "${info.jumlah_benar} / ${info.total_soal} Benar"
 
-                        // C. Setup Adapter List Soal
-                        rvReview.adapter = ReviewSoalAdapter(data.detail)
+                        // Binding List Soal
+                        if (data.detail.isNotEmpty()) {
+                            rvReview.adapter = ReviewSoalAdapter(data.detail)
+                        } else {
+                            Toast.makeText(this@DetailUjianActivity, "Tidak ada detail soal", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 } else {
-                    Toast.makeText(
-                        this@DetailUjianActivity,
-                        "Gagal memuat data",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val errorMsg = response.body()?.message ?: response.message()
+                    Toast.makeText(this@DetailUjianActivity, "Gagal: $errorMsg", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@DetailUjianActivity, "Error: ${e.message}", Toast.LENGTH_SHORT)
-                    .show()
-                e.printStackTrace()
+                Toast.makeText(this@DetailUjianActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
             } finally {
-                // Sembunyikan loading setelah selesai (sukses/gagal)
                 progressBar.visibility = View.GONE
             }
         }

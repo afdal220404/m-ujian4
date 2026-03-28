@@ -58,17 +58,19 @@ class HomeActivity : AppCompatActivity() {
                 }
                 R.id.nav_profil -> {
                     try {
-                        // Asumsi class ProfilFragment ada
                         val fragment = ProfilFragment()
 
                         // Kirim data siswa ke fragment Profil
                         val bundle = Bundle()
-                        bundle.putString("SISWA_DATA", Gson().toJson(currentSiswa))
+
+                        // --- PERBAIKAN: Samakan kuncinya dengan NilaiFragment ---
+                        bundle.putInt("SISWA_ID", currentSiswa.id)
+                        bundle.putString("SISWA_DATA", Gson().toJson(currentSiswa)) // Boleh tetap dibiarkan untuk jaga-jaga
+
                         fragment.arguments = bundle
 
                         loadFragment(fragment)
                     } catch (e: Exception) {
-                        // Jika ProfilFragment belum dibuat, kode ini mencegah crash
                         e.printStackTrace()
                     }
                     true

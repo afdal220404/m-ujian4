@@ -1,21 +1,19 @@
 package com.example.ujiansmp4.model
 
+import com.google.gson.annotations.SerializedName
+
+// Model ini digunakan jika sewaktu-waktu butuh data tambahan dari profil
 data class ProfilData(
-    val nama_lengkap: String,
-    val nisn: String,
-    val username: String,
-    val kelas: String
+    @SerializedName("nama_lengkap") val nama_lengkap: String?,
+    @SerializedName("nisn") val nisn: String?,
+    @SerializedName("username") val username: String?,
+    @SerializedName("kelas") val kelas: String?
 )
 
-data class StatsData(
-    val rata_total: String,
-    val total_ujian: Int,
-    val mapel_terkuat: String
+// KARENA STATS CARD DIHAPUS:
+// Response profil sekarang berisi daftar NilaiMapel untuk merender Tabel
+data class ProfilResponse(
+    @SerializedName("status") val status: String,
+    @SerializedName("message") val message: String?,
+    @SerializedName("data") val data: List<NilaiMapel>? // Meminjam model canggih dari NilaiModels.kt
 )
-
-data class ProfilResponseData(
-    val profil: ProfilData,
-    val stats: StatsData
-)
-
-// Response umum (untuk ganti password) sudah pakai APIResponse biasa

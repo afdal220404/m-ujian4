@@ -10,9 +10,10 @@ import kotlinx.coroutines.launch
 import java.lang.Exception
 
 class UjianViewModel : ViewModel() {
+    // Ini inisialisasi service API Anda
     private val apiService = RetrofitClient.instance
 
-    // --- UBAH DARI COMPOSE STATE KE KOTLIN STATEFLOW ---
+    // --- STATE FLOW ---
 
     // Daftar Ujian
     private val _daftarUjian = MutableStateFlow<List<Ujian>>(emptyList())
@@ -28,26 +29,36 @@ class UjianViewModel : ViewModel() {
 
     // ---------------------------------------------------
 
-    fun loadUjian(kelasId: Int) {
+    fun loadUjian(kelasId: Int, siswaId: Int) {
         _isLoading.value = true
-        _errorMessage.value = null
+        _errorMessage.value = null // Reset error sebelum loading
+
         viewModelScope.launch {
             try {
-                val response = apiService.getDaftarUjian(kelasId)
+                // PERBAIKAN DI SINI:
+                // Gunakan 'apiService', bukan 'repository' (karena variabel repository tidak ada di class ini)
+                val response = apiService.getDaftarUjian(kelasId, siswaId)
 
                 if (response.isSuccessful) {
                     val apiResponse = response.body()
-                    if (apiResponse?.status == "success" && apiResponse.data != null) {
-                        _daftarUjian.value = apiResponse.data // Update StateFlow
+
+                    // Cek apakah status success
+                    if (apiResponse != null && apiResponse.status == "success") {
+                        // Masukkan data ke StateFlow (handle jika data null pake emptyList)
+                        _daftarUjian.value = apiResponse.data ?: emptyList()
                     } else {
+                        // Ambil pesan error dari API jika ada
                         _errorMessage.value = apiResponse?.message ?: "Gagal memuat data ujian."
                     }
                 } else {
-                    _errorMessage.value = "Error Jaringan: Kode ${response.code()}"
+                    _errorMessage.value = "Gagal memuat. Kode: ${response.code()}"
                 }
             } catch (e: Exception) {
-                _errorMessage.value = "Terjadi kesalahan koneksi: ${e.message}"
+                // Tangkap error koneksi/parsing
+                _errorMessage.value = "Terjadi kesalahan koneksi: ${e.localizedMessage}"
+                e.printStackTrace() // Log error ke Logcat untuk debugging
             } finally {
+                // Stop loading apapun hasilnya
                 _isLoading.value = false
             }
         }
