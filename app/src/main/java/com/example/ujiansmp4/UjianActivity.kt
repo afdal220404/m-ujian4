@@ -78,6 +78,8 @@ class UjianActivity : AppCompatActivity() {
     // Flag status ujian
     private var isUjianSelesai = false
     private var isPollingActive = true
+    private var jenisUjian: String = ""
+    private var namaUjian: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,6 +98,8 @@ class UjianActivity : AppCompatActivity() {
         durasiMenit = intent.getIntExtra("DURASI_MENIT", 0)
         waktuMulaiStr = intent.getStringExtra("WAKTU_MULAI_STR")
         waktuSelesaiStr = intent.getStringExtra("WAKTU_SELESAI_STR")
+        jenisUjian = intent.getStringExtra("JENIS_UJIAN") ?: ""
+        namaUjian  = intent.getStringExtra("NAMA_UJIAN")  ?: ""
 
         if (ujianId == 0 || siswaId == 0) {
             Toast.makeText(this, "Error: Data Ujian atau Siswa tidak lengkap.", Toast.LENGTH_LONG).show()
@@ -226,11 +230,64 @@ class UjianActivity : AppCompatActivity() {
         try { startLockTask() } catch (e: Exception) {}
     }
 
+    /**
+     * Dipanggil ketika aplikasi kehilangan fokus (misalnya panel Recents muncul
+     * akibat kombinasi tombol Back + Recents).
+     * Segera tutup panel sistem dan kembalikan aplikasi ke layar penuh.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            // Pastikan UI tetap fullscreen saat fokus kembali
+            hideSystemUI()
+        } else if (!isUjianSelesai) {
+            // Tutup panel Recents / notifikasi yang muncul
+            val closeDialogs = Intent("android.intent.action.CLOSE_SYSTEM_DIALOGS")
+            @Suppress("DEPRECATION")
+            sendBroadcast(closeDialogs)
+
+            // Langsung kembalikan aplikasi ke foreground
+            val bringBack = Intent(this, UjianActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            startActivity(bringBack)
+        }
+    }
+
+    /**
+     * Lapis kedua: dipicu jika app berhasil berpindah ke background.
+     * Langsung kembalikan ke foreground.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (!isUjianSelesai) {
+            val bringBack = Intent(this, UjianActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            startActivity(bringBack)
+        }
+    }
+
+    /**
+     * Lapis ketiga: dipanggil saat tombol Home atau kombinasi tertentu ditekan.
+     * Tidak submit otomatis, hanya kembalikan ke foreground.
+     */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (!isUjianSelesai) {
-            Toast.makeText(this, "Terdeteksi keluar aplikasi! Ujian otomatis dikumpulkan.", Toast.LENGTH_LONG).show()
-            submitUjian(manualSubmit = false)
+            val bringBack = Intent(this, UjianActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            startActivity(bringBack)
         }
     }
 
@@ -730,11 +787,13 @@ class UjianActivity : AppCompatActivity() {
                         return@launch
                     }
                     val intent = Intent(this@UjianActivity, PostUjianActivity::class.java).apply {
-                        putExtra("NILAI_AKHIR", result.nilai_akhir.toString())
-                        putExtra("TOTAL_SOAL", result.total_soal.toString())
-                        putExtra("JUMLAH_BENAR", result.jumlah_benar.toString())
+                        putExtra("NILAI_AKHIR",   result.nilai_akhir.toString())
+                        putExtra("TOTAL_SOAL",    result.total_soal.toString())
+                        putExtra("JUMLAH_BENAR",  result.jumlah_benar.toString())
                         putExtra("HASIL_UJIAN_ID", hasilUjianId)
-                        putExtra("SISWA_ID", siswaId)
+                        putExtra("SISWA_ID",      siswaId)
+                        putExtra("JENIS_UJIAN",   jenisUjian)
+                        putExtra("NAMA_UJIAN",    namaUjian)
                     }
                     startActivity(intent)
                     finish()

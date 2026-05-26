@@ -78,13 +78,38 @@ class SoalUjianViewModel : ViewModel() {
             return _randomizedOptionsMap[soal.soal_id]!!
         }
 
-        // Jika belum, buat list baru dan acak
-        val rawOptions = listOf(
-            Triple("A", soal.opsi_a, soal.gambar_a),
-            Triple("B", soal.opsi_b, soal.gambar_b),
-            Triple("C", soal.opsi_c, soal.gambar_c),
-            Triple("D", soal.opsi_d, soal.gambar_d)
-        ).filter { !it.second.isNullOrEmpty() || !it.third.isNullOrEmpty() } // Hapus opsi kosong
+        val rawOptions = mutableListOf<Triple<String, String?, String?>>()
+
+        // Prioritaskan opsi dinamis JSON jika ada
+        try {
+            val dbJson = org.json.JSONObject(soal.data_soal ?: "{}")
+            val optionsArr = dbJson.optJSONArray("options")
+            if (optionsArr != null && optionsArr.length() > 0) {
+                for (i in 0 until optionsArr.length()) {
+                    val item = optionsArr.getJSONObject(i)
+                    val id = item.optString("id", "")
+                    val text = item.optString("text", "")
+                    val gambar = item.optString("gambar", "")
+                    
+                    if (id.isNotEmpty() && (text.isNotEmpty() || (gambar.isNotEmpty() && gambar != "null"))) {
+                        rawOptions.add(Triple(id, text, if (gambar == "null") null else gambar))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        // Jika belum masuk (lama/tidak ada options JSON), buat list statis sebagai fallback
+        if (rawOptions.isEmpty()) {
+            val fallbackOpts = listOf(
+                Triple("A", soal.opsi_a, soal.gambar_a),
+                Triple("B", soal.opsi_b, soal.gambar_b),
+                Triple("C", soal.opsi_c, soal.gambar_c),
+                Triple("D", soal.opsi_d, soal.gambar_d)
+            ).filter { !it.second.isNullOrEmpty() || !it.third.isNullOrEmpty() } // Hapus opsi kosong
+            rawOptions.addAll(fallbackOpts)
+        }
 
         val shuffled = rawOptions.shuffled()
 

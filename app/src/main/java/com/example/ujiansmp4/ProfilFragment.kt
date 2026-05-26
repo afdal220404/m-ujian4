@@ -349,12 +349,10 @@ class ProfilFragment : Fragment() {
             return
         }
 
-        var maxK = 0; var maxU = 0; var maxA = 0
+        var maxK = 0
 
         val dataToRender = filteredData.map { mapel ->
             val kuisList = mutableListOf<Double>()
-            val utsList = mutableListOf<Double>()
-            val uasList = mutableListOf<Double>()
 
             mapel.riwayat_ujian?.forEach { ujian ->
                 val jenisUjian = (ujian.jenis_ujian ?: "").trim().uppercase()
@@ -364,24 +362,19 @@ class ProfilFragment : Fragment() {
                 val isUTS = jenisUjian == "UTS" || jenisUjian.contains("TENGAH") || namaUjian.contains("UTS") || namaUjian.contains("TENGAH") || namaUjian.contains("PTS")
                 val isUAS = jenisUjian == "UAS" || jenisUjian.contains("AKHIR") || namaUjian.contains("UAS") || namaUjian.contains("AKHIR") || namaUjian.contains("PAS") || namaUjian.contains("PAT")
 
-                if (isUTS) utsList.add(nilai)
-                else if (isUAS) uasList.add(nilai)
-                else kuisList.add(nilai)
+                if (!isUTS && !isUAS) {
+                    kuisList.add(nilai)
+                }
             }
 
             if (kuisList.size > maxK) maxK = kuisList.size
-            if (utsList.size > maxU) maxU = utsList.size
-            if (uasList.size > maxA) maxA = uasList.size
 
-            val semuaNilai = kuisList + utsList + uasList
-            val rataRata = if (semuaNilai.isNotEmpty()) semuaNilai.average() else 0.0
+            val rataRata = if (kuisList.isNotEmpty()) kuisList.average() else 0.0
 
             mapOf(
                 "nama_mapel" to (mapel.nama_mapel ?: "-"),
                 "nama_guru" to (mapel.nama_guru ?: "-"),
-                "kuis" to kuisList,
-                "uts" to utsList,
-                "uas" to uasList
+                "kuis" to kuisList
             )
         }
 
@@ -390,19 +383,15 @@ class ProfilFragment : Fragment() {
         headerRow1.addView(createCell("Mata Pelajaran", isBold = true, textColor = Color.WHITE, span = 1, alignLeft = true))
 
         if (maxK > 0) headerRow1.addView(createCell("Kuis", isBold = true, textColor = Color.WHITE, span = maxK, bgColor = "#1565C0"))
-        if (maxU > 0) headerRow1.addView(createCell("UTS", isBold = true, textColor = Color.WHITE, span = maxU, bgColor = "#6A1B9A"))
-        if (maxA > 0) headerRow1.addView(createCell("UAS", isBold = true, textColor = Color.WHITE, span = maxA, bgColor = "#E65100"))
 
         tableNilai.addView(headerRow1)
 
-        if (maxK > 0 || maxU > 0 || maxA > 0) {
+        if (maxK > 0) {
             val headerRow2 = TableRow(context).apply { setBackgroundColor(Color.parseColor("#005a7d")) }
             headerRow2.addView(createCell("", false, Color.TRANSPARENT))
             headerRow2.addView(createCell("", false, Color.TRANSPARENT))
 
             for (i in 1..maxK) headerRow2.addView(createCell("K$i", false, Color.WHITE, bgColor = "#1976D2"))
-            for (i in 1..maxU) headerRow2.addView(createCell("UTS$i", true, Color.WHITE, bgColor = "#7B1FA2"))
-            for (i in 1..maxA) headerRow2.addView(createCell("UAS$i", true, Color.WHITE, bgColor = "#EF6C00"))
 
             tableNilai.addView(headerRow2)
         }
@@ -420,18 +409,6 @@ class ProfilFragment : Fragment() {
             val kList = mapelData["kuis"] as List<Double>
             for (i in 0 until maxK) {
                 val nilai = kList.getOrNull(i)
-                row.addView(createCell(nilai?.toString() ?: "-", false, getTextColorForNilai(nilai)))
-            }
-
-            val uList = mapelData["uts"] as List<Double>
-            for (i in 0 until maxU) {
-                val nilai = uList.getOrNull(i)
-                row.addView(createCell(nilai?.toString() ?: "-", false, getTextColorForNilai(nilai)))
-            }
-
-            val aList = mapelData["uas"] as List<Double>
-            for (i in 0 until maxA) {
-                val nilai = aList.getOrNull(i)
                 row.addView(createCell(nilai?.toString() ?: "-", false, getTextColorForNilai(nilai)))
             }
 

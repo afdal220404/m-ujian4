@@ -330,12 +330,35 @@ class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
         container.removeAllViews()
         val context = container.context
 
-        val opsiData = listOf(
-            Triple("A", data.opsi_a, data.gambar_a),
-            Triple("B", data.opsi_b, data.gambar_b),
-            Triple("C", data.opsi_c, data.gambar_c),
-            Triple("D", data.opsi_d, data.gambar_d)
-        )
+        val opsiData = mutableListOf<Triple<String, String?, String?>>()
+
+        try {
+            val dbJson = org.json.JSONObject(data.data_soal ?: "{}")
+            val optionsArr = dbJson.optJSONArray("options")
+            if (optionsArr != null && optionsArr.length() > 0) {
+                for (i in 0 until optionsArr.length()) {
+                    val item = optionsArr.getJSONObject(i)
+                    val id = item.optString("id", "")
+                    val text = item.optString("text", "")
+                    val gambar = item.optString("gambar", "")
+                    
+                    if (id.isNotEmpty() && (text.isNotEmpty() || (gambar.isNotEmpty() && gambar != "null"))) {
+                        opsiData.add(Triple(id, text, if (gambar == "null") null else gambar))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        if (opsiData.isEmpty()) {
+            opsiData.addAll(listOf(
+                Triple("A", data.opsi_a, data.gambar_a),
+                Triple("B", data.opsi_b, data.gambar_b),
+                Triple("C", data.opsi_c, data.gambar_c),
+                Triple("D", data.opsi_d, data.gambar_d)
+            ))
+        }
 
         val siswaAnswers = data.jawaban_siswa?.split(",")?.map { it.trim().uppercase() } ?: emptyList()
         val keyAnswers = data.kunci_jawaban?.split(",")?.map { it.trim().uppercase() } ?: emptyList()

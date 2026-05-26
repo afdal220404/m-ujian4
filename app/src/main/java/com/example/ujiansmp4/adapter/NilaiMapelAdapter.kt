@@ -41,24 +41,26 @@ class NilaiMapelAdapter(
         holder.llRiwayatContainer.removeAllViews()
 
         mapel.riwayat_ujian.forEach { riwayat ->
+            // Check if UTS or UAS
+            val jenisUpper = riwayat.jenis_ujian.uppercase()
+            val isUtsUas   = jenisUpper.contains("UTS") || jenisUpper.contains("UAS")
+
             // Inflate layout card riwayat
             val rowView = LayoutInflater.from(context).inflate(R.layout.item_riwayat_row, holder.llRiwayatContainer, false)
 
             val tvNamaUjian = rowView.findViewById<TextView>(R.id.tv_row_nama_ujian)
-            val tvTanggal = rowView.findViewById<TextView>(R.id.tv_row_tanggal)
+            val tvTanggal   = rowView.findViewById<TextView>(R.id.tv_row_tanggal)
             val tvJenisUjian = rowView.findViewById<TextView>(R.id.tv_jenis_ujian)
-            val tvNilai = rowView.findViewById<TextView>(R.id.tv_row_nilai)
+            val tvNilai     = rowView.findViewById<TextView>(R.id.tv_row_nilai)
 
             tvNamaUjian.text = riwayat.nama_ujian
 
-            // Format tanggal jadi bentuk yang lebih manis jika bisa
             val tanggalPendek = if (riwayat.tanggal.length >= 10) riwayat.tanggal.substring(0, 10) else riwayat.tanggal
             tvTanggal.text = tanggalPendek
 
-            // Set Badge Jenis Ujian
             val jenis = riwayat.jenis_ujian.uppercase()
             tvJenisUjian.text = jenis
-            
+
             when {
                 jenis.contains("UTS") || jenis.contains("TENGAH") || jenis.contains("PTS") -> {
                     tvJenisUjian.setBackgroundResource(R.drawable.bg_badge_uts)
@@ -74,19 +76,20 @@ class NilaiMapelAdapter(
                 }
             }
 
-            tvNilai.text = riwayat.nilai.toString()
-            
-            // Ubah warna nilai merah/abu jika 0/standby
-            if (riwayat.nilai == 0.0) {
-                 tvNilai.setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+            if (isUtsUas) {
+                tvNilai.text = "-"
+                tvNilai.setTextColor(android.graphics.Color.parseColor("#94A3B8")) // Gray color
+            } else {
+                tvNilai.text = riwayat.nilai.toString()
+                if (riwayat.nilai == 0.0) {
+                     tvNilai.setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+                }
             }
 
-            // Buat card ini bisa diklik untuk melihat detail / pembahasan soal
             rowView.setOnClickListener {
                 onUjianClick(riwayat.hasil_ujian_id)
             }
 
-            // Tambahkan card riwayat ke dalam container
             holder.llRiwayatContainer.addView(rowView)
         }
     }

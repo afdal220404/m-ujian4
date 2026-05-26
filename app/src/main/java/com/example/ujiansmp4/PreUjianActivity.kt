@@ -69,6 +69,8 @@ class PreUjianActivity : AppCompatActivity() {
                 // Penting: Kirim sisa waktu yang real-time agar timer di soal sinkron
                 putExtra("DURASI_MENIT", sisaMenit.toInt())
                 putExtra("WAKTU_SELESAI_STR", ujian.waktu_selesai)
+                putExtra("JENIS_UJIAN", ujian.jenis_ujian)
+                putExtra("NAMA_UJIAN", ujian.nama_ujian)
             }
             startActivity(intent)
             finish()
