@@ -153,11 +153,12 @@ class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
 
             try {
                 // Aman dari Crash jika jawaban JSON kosong
-                val safeJawabanSiswa = if (data.jawaban_siswa.isNullOrEmpty()) "{}" else data.jawaban_siswa
-                val safeDataSoal = if (data.data_soal.isNullOrEmpty()) "{}" else data.data_soal
+                val safeJawabanSiswa = if (data.jawaban_siswa.isNullOrEmpty() || data.jawaban_siswa == "null") "{}" else data.jawaban_siswa.trim()
+                val dataSoalStr = data.data_soal?.trim()
+                val isDataSoalValid = !dataSoalStr.isNullOrEmpty() && dataSoalStr != "null" && dataSoalStr.startsWith("{")
 
-                val userJson = JSONObject(safeJawabanSiswa)
-                val dbJson = JSONObject(safeDataSoal)
+                val userJson = if (safeJawabanSiswa.startsWith("{")) JSONObject(safeJawabanSiswa) else JSONObject()
+                val dbJson = if (isDataSoalValid) JSONObject(dataSoalStr!!) else JSONObject()
 
                 if (data.tipe == "benar_salah") {
                     val arr = dbJson.optJSONArray("pernyataan")
@@ -166,11 +167,17 @@ class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
                             val item = arr.getJSONObject(i)
                             val text = item.optString("text", "")
                             val gambar = item.optString("gambar", "")
+
+                            val cleanText = if (text == "null") "" else text.trim()
+                            val cleanGambar = if (gambar == "null") "" else gambar.trim()
+
+                            if (cleanText.isEmpty() && cleanGambar.isEmpty()) continue
+
                             val kunci = item.optString("correct", "")
                             val ans = userJson.optString(i.toString(), "-")
 
-                            studentViews.add(buildBenarSalahView(context, text, gambar, ans))
-                            if (!isCorrect) keyViews.add(buildBenarSalahView(context, text, gambar, kunci))
+                            studentViews.add(buildBenarSalahView(context, cleanText, cleanGambar, ans))
+                            if (!isCorrect) keyViews.add(buildBenarSalahView(context, cleanText, cleanGambar, kunci))
                         }
                     }
                 } else if (data.tipe == "menjodohkan") {
@@ -180,7 +187,13 @@ class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
                     if (arr != null) {
                         for (i in 0 until arr.length()) {
                             val item = arr.getJSONObject(i)
-                            rightMap["R$i"] = Pair(item.optString("right", ""), item.optString("gambar_right", ""))
+                            val rightText = item.optString("right", "")
+                            val rightGambar = item.optString("gambar_right", "")
+
+                            val cleanRightText = if (rightText == "null") "" else rightText.trim()
+                            val cleanRightGambar = if (rightGambar == "null") "" else rightGambar.trim()
+
+                            rightMap["R$i"] = Pair(cleanRightText, cleanRightGambar)
                         }
 
                         for (i in 0 until arr.length()) {
@@ -188,13 +201,16 @@ class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
                             val leftText = item.optString("left", "")
                             val leftGambar = item.optString("gambar_left", "")
 
+                            val cleanLeftText = if (leftText == "null") "" else leftText.trim()
+                            val cleanLeftGambar = if (leftGambar == "null") "" else leftGambar.trim()
+
                             val studentAnsId = userJson.optString("L$i", "")
                             val studentRight = rightMap[studentAnsId] ?: Pair("Belum dijawab", "")
-                            studentViews.add(buildMenjodohkanView(context, leftText, leftGambar, studentRight.first, studentRight.second))
+                            studentViews.add(buildMenjodohkanView(context, cleanLeftText, cleanLeftGambar, studentRight.first, studentRight.second))
 
                             if (!isCorrect) {
                                 val keyRight = rightMap["R$i"] ?: Pair("-", "")
-                                keyViews.add(buildMenjodohkanView(context, leftText, leftGambar, keyRight.first, keyRight.second))
+                                keyViews.add(buildMenjodohkanView(context, cleanLeftText, cleanLeftGambar, keyRight.first, keyRight.second))
                             }
                         }
                     }
@@ -331,33 +347,47 @@ class ReviewSoalAdapter(private val listSoal: List<ReviewSoal>) :
         val context = container.context
 
         val opsiData = mutableListOf<Triple<String, String?, String?>>()
+        val dataSoalStr = data.data_soal?.trim()
 
-        try {
-            val dbJson = org.json.JSONObject(data.data_soal ?: "{}")
-            val optionsArr = dbJson.optJSONArray("options")
-            if (optionsArr != null && optionsArr.length() > 0) {
-                for (i in 0 until optionsArr.length()) {
-                    val item = optionsArr.getJSONObject(i)
-                    val id = item.optString("id", "")
-                    val text = item.optString("text", "")
-                    val gambar = item.optString("gambar", "")
-                    
-                    if (id.isNotEmpty() && (text.isNotEmpty() || (gambar.isNotEmpty() && gambar != "null"))) {
-                        opsiData.add(Triple(id, text, if (gambar == "null") null else gambar))
+        if (!dataSoalStr.isNullOrEmpty() && dataSoalStr != "null" && dataSoalStr.startsWith("{")) {
+            try {
+                val dbJson = org.json.JSONObject(dataSoalStr)
+                val optionsArr = dbJson.optJSONArray("options")
+                if (optionsArr != null && optionsArr.length() > 0) {
+                    for (i in 0 until optionsArr.length()) {
+                        val item = optionsArr.getJSONObject(i)
+                        val id = item.optString("id", "")
+                        val text = item.optString("text", "")
+                        val gambar = item.optString("gambar", "")
+
+                        val cleanText = if (text == "null") "" else text.trim()
+                        val cleanGambar = if (gambar == "null") "" else gambar.trim()
+
+                        if (id.isNotEmpty() && (cleanText.isNotEmpty() || cleanGambar.isNotEmpty())) {
+                            opsiData.add(Triple(id, cleanText, if (cleanGambar.isEmpty()) null else cleanGambar))
+                        }
                     }
                 }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
 
         if (opsiData.isEmpty()) {
-            opsiData.addAll(listOf(
+            val fallbackOpts = listOf(
                 Triple("A", data.opsi_a, data.gambar_a),
                 Triple("B", data.opsi_b, data.gambar_b),
                 Triple("C", data.opsi_c, data.gambar_c),
                 Triple("D", data.opsi_d, data.gambar_d)
-            ))
+            ).filter { 
+                val text = it.second
+                val img = it.third
+                (!text.isNullOrEmpty() && text != "null" && text.trim().isNotEmpty()) || 
+                (!img.isNullOrEmpty() && img != "null" && img.trim().isNotEmpty())
+            }.map {
+                Triple(it.first, if (it.second == "null") "" else it.second?.trim(), if (it.third == "null") null else it.third?.trim())
+            }
+            opsiData.addAll(fallbackOpts)
         }
 
         val siswaAnswers = data.jawaban_siswa?.split(",")?.map { it.trim().uppercase() } ?: emptyList()

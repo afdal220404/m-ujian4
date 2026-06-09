@@ -79,25 +79,32 @@ class SoalUjianViewModel : ViewModel() {
         }
 
         val rawOptions = mutableListOf<Triple<String, String?, String?>>()
+        val dataSoalStr = soal.data_soal?.trim()
 
-        // Prioritaskan opsi dinamis JSON jika ada
-        try {
-            val dbJson = org.json.JSONObject(soal.data_soal ?: "{}")
-            val optionsArr = dbJson.optJSONArray("options")
-            if (optionsArr != null && optionsArr.length() > 0) {
-                for (i in 0 until optionsArr.length()) {
-                    val item = optionsArr.getJSONObject(i)
-                    val id = item.optString("id", "")
-                    val text = item.optString("text", "")
-                    val gambar = item.optString("gambar", "")
-                    
-                    if (id.isNotEmpty() && (text.isNotEmpty() || (gambar.isNotEmpty() && gambar != "null"))) {
-                        rawOptions.add(Triple(id, text, if (gambar == "null") null else gambar))
+        // Prioritaskan opsi dinamis JSON jika ada (hanya jika berupa format JSON Object)
+        if (!dataSoalStr.isNullOrEmpty() && dataSoalStr != "null" && dataSoalStr.startsWith("{")) {
+            try {
+                val dbJson = org.json.JSONObject(dataSoalStr)
+                val optionsArr = dbJson.optJSONArray("options")
+                if (optionsArr != null && optionsArr.length() > 0) {
+                    for (i in 0 until optionsArr.length()) {
+                        val item = optionsArr.getJSONObject(i)
+                        val id = item.optString("id", "")
+                        val text = item.optString("text", "")
+                        val gambar = item.optString("gambar", "")
+                        
+                        // Bersihkan string "null" hasil optString Android dari null JSON value
+                        val cleanText = if (text == "null") "" else text.trim()
+                        val cleanGambar = if (gambar == "null") "" else gambar.trim()
+                        
+                        if (id.isNotEmpty() && (cleanText.isNotEmpty() || cleanGambar.isNotEmpty())) {
+                            rawOptions.add(Triple(id, cleanText, if (cleanGambar.isEmpty()) null else cleanGambar))
+                        }
                     }
                 }
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
 
         // Jika belum masuk (lama/tidak ada options JSON), buat list statis sebagai fallback
@@ -107,7 +114,12 @@ class SoalUjianViewModel : ViewModel() {
                 Triple("B", soal.opsi_b, soal.gambar_b),
                 Triple("C", soal.opsi_c, soal.gambar_c),
                 Triple("D", soal.opsi_d, soal.gambar_d)
-            ).filter { !it.second.isNullOrEmpty() || !it.third.isNullOrEmpty() } // Hapus opsi kosong
+            ).filter { 
+                val text = it.second
+                val img = it.third
+                (!text.isNullOrEmpty() && text != "null" && text.trim().isNotEmpty()) || 
+                (!img.isNullOrEmpty() && img != "null" && img.trim().isNotEmpty())
+            } // Hapus opsi kosong
             rawOptions.addAll(fallbackOpts)
         }
 

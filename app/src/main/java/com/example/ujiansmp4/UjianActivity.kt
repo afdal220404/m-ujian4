@@ -435,73 +435,82 @@ class UjianActivity : AppCompatActivity() {
         val view = layoutInflater.inflate(R.layout.layout_soal_checkbox, containerJawaban, false)
         val linearLayout = view.findViewById<LinearLayout>(R.id.ll_checkbox_container)
 
-        try {
-            val jsonObject = JSONObject(soal.data_soal!!)
-            val pernyataanArray = jsonObject.optJSONArray("pernyataan")
-            val savedMap = viewModel.getJawabanMatching(soal.soal_id).toMutableMap()
+        val dataSoalStr = soal.data_soal?.trim()
+        if (!dataSoalStr.isNullOrEmpty() && dataSoalStr != "null" && dataSoalStr.startsWith("{")) {
+            try {
+                val jsonObject = JSONObject(dataSoalStr)
+                val pernyataanArray = jsonObject.optJSONArray("pernyataan")
+                val savedMap = viewModel.getJawabanMatching(soal.soal_id).toMutableMap()
 
-            if (pernyataanArray != null) {
-                for (i in 0 until pernyataanArray.length()) {
-                    val item = pernyataanArray.getJSONObject(i)
-                    val textPernyataan = item.optString("text", "")
-                    val imagePernyataan = item.optString("gambar", "")
-                    val indexStr = i.toString()
+                if (pernyataanArray != null) {
+                    for (i in 0 until pernyataanArray.length()) {
+                        val item = pernyataanArray.getJSONObject(i)
+                        val textPernyataan = item.optString("text", "")
+                        val imagePernyataan = item.optString("gambar", "")
 
-                    val rowContainer = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 32) }
-                        background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
-                        setPadding(24, 24, 24, 24)
-                    }
+                        val cleanText = if (textPernyataan == "null") "" else textPernyataan.trim()
+                        val cleanGambar = if (imagePernyataan == "null") "" else imagePernyataan.trim()
 
-                    // Menampilkan Gambar Pernyataan
-                    if (imagePernyataan.isNotEmpty()) {
-                        val iv = ImageView(this).apply {
-                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
-                            scaleType = ImageView.ScaleType.FIT_START
-                            adjustViewBounds = true
+                        if (cleanText.isEmpty() && cleanGambar.isEmpty()) continue
+
+                        val indexStr = i.toString()
+
+                        val rowContainer = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 32) }
+                            background = ContextCompat.getDrawable(context, R.drawable.bg_option_selector)
+                            setPadding(24, 24, 24, 24)
                         }
-                        Glide.with(this).load(imagePernyataan).into(iv)
-                        rowContainer.addView(iv)
-                    }
 
-                    // Menampilkan Teks Pernyataan
-                    if (textPernyataan.isNotEmpty()) {
-                        val tvText = TextView(this).apply {
-                            text = textPernyataan
-                            textSize = 16f
-                            setTextColor(Color.BLACK)
-                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
+                        // Menampilkan Gambar Pernyataan
+                        if (cleanGambar.isNotEmpty()) {
+                            val iv = ImageView(this).apply {
+                                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
+                                scaleType = ImageView.ScaleType.FIT_START
+                                adjustViewBounds = true
+                            }
+                            Glide.with(this).load(cleanGambar).into(iv)
+                            rowContainer.addView(iv)
                         }
-                        rowContainer.addView(tvText)
-                    }
 
-                    // Tombol Toggle
-                    val toggleGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 2f }
-                    val btnBenar = createToggleButton("BENAR")
-                    val btnSalah = createToggleButton("SALAH")
-
-                    fun updateUI(pilihan: String?) {
-                        if (pilihan == "TRUE") {
-                            styleActive(btnBenar, Color.parseColor("#4CAF50")); styleInactive(btnSalah)
-                        } else if (pilihan == "FALSE") {
-                            styleActive(btnSalah, Color.parseColor("#F44336")); styleInactive(btnBenar)
-                        } else {
-                            styleInactive(btnBenar); styleInactive(btnSalah)
+                        // Menampilkan Teks Pernyataan
+                        if (cleanText.isNotEmpty()) {
+                            val tvText = TextView(this).apply {
+                                text = cleanText
+                                textSize = 16f
+                                setTextColor(Color.BLACK)
+                                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 16) }
+                            }
+                            rowContainer.addView(tvText)
                         }
+
+                        // Tombol Toggle
+                        val toggleGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 2f }
+                        val btnBenar = createToggleButton("BENAR")
+                        val btnSalah = createToggleButton("SALAH")
+
+                        fun updateUI(pilihan: String?) {
+                            if (pilihan == "TRUE") {
+                                styleActive(btnBenar, Color.parseColor("#4CAF50")); styleInactive(btnSalah)
+                            } else if (pilihan == "FALSE") {
+                                styleActive(btnSalah, Color.parseColor("#F44336")); styleInactive(btnBenar)
+                            } else {
+                                styleInactive(btnBenar); styleInactive(btnSalah)
+                            }
+                        }
+
+                        btnBenar.setOnClickListener { savedMap[indexStr] = "TRUE"; viewModel.saveJawaban(soal.soal_id, savedMap); updateUI("TRUE") }
+                        btnSalah.setOnClickListener { savedMap[indexStr] = "FALSE"; viewModel.saveJawaban(soal.soal_id, savedMap); updateUI("FALSE") }
+                        updateUI(savedMap[indexStr])
+
+                        toggleGroup.addView(btnBenar)
+                        toggleGroup.addView(btnSalah)
+                        rowContainer.addView(toggleGroup)
+                        linearLayout.addView(rowContainer)
                     }
-
-                    btnBenar.setOnClickListener { savedMap[indexStr] = "TRUE"; viewModel.saveJawaban(soal.soal_id, savedMap); updateUI("TRUE") }
-                    btnSalah.setOnClickListener { savedMap[indexStr] = "FALSE"; viewModel.saveJawaban(soal.soal_id, savedMap); updateUI("FALSE") }
-                    updateUI(savedMap[indexStr])
-
-                    toggleGroup.addView(btnBenar)
-                    toggleGroup.addView(btnSalah)
-                    rowContainer.addView(toggleGroup)
-                    linearLayout.addView(rowContainer)
                 }
-            }
-        } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { e.printStackTrace() }
+        }
         containerJawaban.addView(view)
     }
 
@@ -566,71 +575,87 @@ class UjianActivity : AppCompatActivity() {
         selectedLeftKey = null
         lineView.clear()
 
-        try {
-            val jsonObject = JSONObject(soal.data_soal ?: "{}")
-            val matchesArray = jsonObject.optJSONArray("matches") ?: return
-            val savedMap = viewModel.getJawabanMatching(soal.soal_id).toMutableMap()
+        val dataSoalStr = soal.data_soal?.trim()
+        if (!dataSoalStr.isNullOrEmpty() && dataSoalStr != "null" && dataSoalStr.startsWith("{")) {
+            try {
+                val jsonObject = JSONObject(dataSoalStr)
+                val matchesArray = jsonObject.optJSONArray("matches")
+                if (matchesArray != null && matchesArray.length() > 0) {
+                    val savedMap = viewModel.getJawabanMatching(soal.soal_id).toMutableMap()
 
-            // Map menjadi Triple(ID Unik, Text, Gambar)
-            val leftItems = mutableListOf<Triple<String, String, String>>()
-            val rightItems = mutableListOf<Triple<String, String, String>>()
+                    // Map menjadi Triple(ID Unik, Text, Gambar)
+                    val leftItems = mutableListOf<Triple<String, String, String>>()
+                    val rightItems = mutableListOf<Triple<String, String, String>>()
 
-            for (i in 0 until matchesArray.length()) {
-                val item = matchesArray.getJSONObject(i)
-                leftItems.add(Triple("L$i", item.optString("left", ""), item.optString("gambar_left", "")))
-                rightItems.add(Triple("R$i", item.optString("right", ""), item.optString("gambar_right", "")))
-            }
-            rightItems.shuffle()
+                    for (i in 0 until matchesArray.length()) {
+                        val item = matchesArray.getJSONObject(i)
+                        val leftText = item.optString("left", "")
+                        val leftGambar = item.optString("gambar_left", "")
+                        val rightText = item.optString("right", "")
+                        val rightGambar = item.optString("gambar_right", "")
 
-            val leftViewsMap = mutableMapOf<String, LinearLayout>()
-            val rightViewsMap = mutableMapOf<String, LinearLayout>()
+                        val cleanLeftText = if (leftText == "null") "" else leftText.trim()
+                        val cleanLeftGambar = if (leftGambar == "null") "" else leftGambar.trim()
+                        val cleanRightText = if (rightText == "null") "" else rightText.trim()
+                        val cleanRightGambar = if (rightGambar == "null") "" else rightGambar.trim()
 
-            // Render KIRI
-            leftItems.forEach { (id, text, img) ->
-                val viewLeft = createMatchingItemView(text, img)
-                viewLeft.setOnClickListener {
-                    leftViewsMap.forEach { (k, v) ->
-                        if (!savedMap.containsKey(k)) {
-                            v.background.setTintList(null)
-                            v.background = ContextCompat.getDrawable(this@UjianActivity, R.drawable.bg_option_selector)                        }
+                        leftItems.add(Triple("L$i", cleanLeftText, cleanLeftGambar))
+                        rightItems.add(Triple("R$i", cleanRightText, cleanRightGambar))
                     }
-                    viewLeft.background.setTint(Color.parseColor("#FFD54F"))
-                    selectedLeftView = viewLeft
-                    selectedLeftKey = id
+                    rightItems.shuffle()
+
+                    val leftViewsMap = mutableMapOf<String, LinearLayout>()
+                    val rightViewsMap = mutableMapOf<String, LinearLayout>()
+
+                    // Render KIRI
+                    leftItems.forEach { (id, text, img) ->
+                        val viewLeft = createMatchingItemView(text, img)
+                        viewLeft.setOnClickListener {
+                            leftViewsMap.forEach { (k, v) ->
+                                if (!savedMap.containsKey(k)) {
+                                    v.background.setTintList(null)
+                                    v.background = ContextCompat.getDrawable(this@UjianActivity, R.drawable.bg_option_selector)
+                                }
+                            }
+                            viewLeft.background.setTint(Color.parseColor("#FFD54F"))
+                            selectedLeftView = viewLeft
+                            selectedLeftKey = id
+                        }
+                        leftContainer.addView(viewLeft)
+                        leftViewsMap[id] = viewLeft
+                    }
+
+                    // Render KANAN
+                    rightItems.forEach { (id, text, img) ->
+                        val viewRight = createMatchingItemView(text, img)
+                        viewRight.setOnClickListener {
+                            if (selectedLeftKey != null && selectedLeftView != null) {
+                                val currentKey = selectedLeftKey!!
+                                savedMap[currentKey] = id // Simpan menggunakan ID (L0 = R1)
+                                viewModel.saveJawaban(soal.soal_id, savedMap)
+
+                                val color = matchColors[savedMap.keys.indexOf(currentKey) % matchColors.size]
+
+                                selectedLeftView?.background?.setTint(color)
+                                selectedLeftView?.let { setTextColorForLayout(it, Color.WHITE) }
+                                viewRight.background?.setTint(color)
+                                setTextColorForLayout(viewRight, Color.WHITE)
+
+                                redrawLines(lineView, savedMap, leftViewsMap, rightViewsMap)
+                                selectedLeftView = null
+                                selectedLeftKey = null
+                            } else {
+                                Toast.makeText(this@UjianActivity, "Pilih opsi di sebelah KIRI terlebih dahulu!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        rightContainer.addView(viewRight)
+                        rightViewsMap[id] = viewRight
+                    }
+
+                    view.post { redrawLines(lineView, savedMap, leftViewsMap, rightViewsMap) }
                 }
-                leftContainer.addView(viewLeft)
-                leftViewsMap[id] = viewLeft
-            }
-
-            // Render KANAN
-            rightItems.forEach { (id, text, img) ->
-                val viewRight = createMatchingItemView(text, img)
-                viewRight.setOnClickListener {
-                    if (selectedLeftKey != null && selectedLeftView != null) {
-                        val currentKey = selectedLeftKey!!
-                        savedMap[currentKey] = id // Simpan menggunakan ID (L0 = R1)
-                        viewModel.saveJawaban(soal.soal_id, savedMap)
-
-                        val color = matchColors[savedMap.keys.indexOf(currentKey) % matchColors.size]
-
-                        selectedLeftView?.background?.setTint(color)
-                        selectedLeftView?.let { setTextColorForLayout(it, Color.WHITE) }
-                        viewRight.background?.setTint(color)
-                        setTextColorForLayout(viewRight, Color.WHITE)
-
-                        redrawLines(lineView, savedMap, leftViewsMap, rightViewsMap)
-                        selectedLeftView = null
-                        selectedLeftKey = null
-                    } else {
-                        Toast.makeText(this@UjianActivity, "Pilih opsi di sebelah KIRI terlebih dahulu!", Toast.LENGTH_SHORT).show()                    }
-                }
-                rightContainer.addView(viewRight)
-                rightViewsMap[id] = viewRight
-            }
-
-            view.post { redrawLines(lineView, savedMap, leftViewsMap, rightViewsMap) }
-
-        } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { e.printStackTrace() }
+        }
         containerJawaban.addView(view)
     }
 
